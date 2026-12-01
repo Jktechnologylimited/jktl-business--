@@ -1,0 +1,13 @@
+.decoration {
+  position: absolute;
+  z-index: 1;
+  display: block;
+  height: auto;
+  max-width: none;
+  pointer-events: none;
+  user-select: none;
+  filter: drop-shadow(0 1px 1px rgb(6 14 42 / 12%));
+}
+.christmas { width: 100%; left: 7%; top: -43%; transform: rotate(-12deg); }
+.easter { width: 90%; left: 42%; top: -22%; }
+@media print { .decoration { display: none; } }

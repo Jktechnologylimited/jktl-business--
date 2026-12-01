@@ -4,7 +4,7 @@ import { Gamepad2, Sparkles } from "lucide-react";
 import { SupportDock } from "@/components/support/support-dock";
 import { HelpMenu } from "@/components/support/help-menu";
 import { ThemeControl } from "@/components/settings/theme-control";
-import {FeatureBadge} from "@/components/features/FeatureBadge";
+import {FeatureBadge, useSeasonalAppearance} from "@/components/features/FeatureBadge";
 import { LanguageSwitcher, T } from "@/components/i18n/LanguageProvider";
 
 import type { ReactNode } from "react";
@@ -59,6 +59,7 @@ function isActive(pathname: string, href: string, moreHrefs: string[]) {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const season = useSeasonalAppearance("business");
   const pathname = usePathname();
   const router = useRouter();
   const industry = useCurrentIndustry();
@@ -121,7 +122,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-border bg-paper lg:flex print:hidden">
         <div className="flex items-center gap-2.5 px-5 py-5">
-          <JktlMark className="size-9" />
+          <JktlMark className="size-9" season={season} />
           <div className="min-w-0">
             <div className="truncate font-display text-[15px] font-semibold tracking-tight text-ink">
               {profile.displayName}
@@ -212,7 +213,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Mobile top header */}
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-paper px-4 py-3 lg:hidden print:hidden">
         <div className="flex min-w-0 items-center gap-2.5">
-          <JktlMark className="size-8 shrink-0" />
+          <JktlMark className="size-8 shrink-0" season={season} />
           <div className="min-w-0">
             <div className="truncate font-display text-sm font-semibold tracking-tight text-ink">
               {profile.displayName}

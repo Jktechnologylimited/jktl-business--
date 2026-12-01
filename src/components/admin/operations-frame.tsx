@@ -1,5 +1,6 @@
 "use client";
 import { JktlMark } from "@/components/app/logo";
+import { useSeasonalAppearance } from "@/components/features/FeatureBadge";
 import { ThemeControl } from "@/components/settings/theme-control";
 import { openTeamBusinessAction } from "@/lib/actions/team-business-actions";
 import { ActionForm } from "@/components/distribution/action-form";
@@ -36,6 +37,7 @@ export function OperationsFrame({
   name: string; role: string; nav: WorkspaceLink[]; homeHref?: string;
   logout: () => Promise<void>; children: ReactNode;
 }) {
+  const season = useSeasonalAppearance("business");
   const path = usePathname(), [open, setOpen] = useState(false), [search, setSearch] = useState("");
   const sidebar = useRef<HTMLElement>(null), trigger = useRef<HTMLButtonElement>(null);
   const current = activeWorkspaceLink(nav, path);
@@ -88,7 +90,7 @@ export function OperationsFrame({
         aria-label={kind === "admin" ? "Team workspace" : "Programme workspace"}>
         <div className={styles.brandRow}>
           <Link className={styles.brand} href={home} prefetch={false}>
-            <JktlMark className="size-8" /><span>JKTL<small>{kind === "admin" ? "Team workspace" : kind === "partner" ? "Partner workspace" : "Affiliate workspace"}</small></span>
+            <JktlMark className="size-8" season={season} /><span>JKTL<small>{kind === "admin" ? "Team workspace" : kind === "partner" ? "Partner workspace" : "Affiliate workspace"}</small></span>
           </Link>
           <button className={styles.menu} aria-label="Close navigation" onClick={() => setOpen(false)}><X size={18} /></button>
         </div>

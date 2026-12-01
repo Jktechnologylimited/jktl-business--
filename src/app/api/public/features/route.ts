@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/custom/service";
+import { getAppearanceSettings } from "@/lib/seasonal-appearance-store";
+import { EMPTY_APPEARANCE, publicAppearance } from "@/lib/seasonal-appearance";
 export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   const headers = {
@@ -13,10 +15,18 @@ export async function GET(request: Request) {
     Vary: "Origin",
   };
   try {
-    const features = await query(
+    const [features, appearance] = await Promise.all([query(
       `SELECT slug,name,category,route,description,(is_new AND(starts_at IS NULL OR starts_at<=now())AND(ends_at IS NULL OR ends_at>now())) AS show_new,ends_at,starts_at FROM feature_registry WHERE slug<>'fantasy' ORDER BY name`,
-    );
-    return NextResponse.json({ features }, { headers });
+    ), getAppearanceSettings().catch(() => null)]);
+    // Cosmetic configuration must not interrupt the existing feature badges.
+    return NextResponse.json({ features, appearance: appearance ? publicAppearance(appearance) : EMPTY_APPEARANCE }, {
+      headers: appearance ? headers : {
+        ...headers,
+        "Cache-Control": "no-store",
+        "CDN-Cache-Control": "no-store",
+        "Vercel-CDN-Cache-Control": "no-store",
+      },
+    });
   } catch {
     return NextResponse.json(
       { features: [] },

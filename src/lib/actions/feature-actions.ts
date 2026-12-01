@@ -2,9 +2,11 @@
 import { requireAdminCapability } from "@/lib/admin-session";
 import { query } from "@/lib/custom/service";
 import { text } from "@/lib/custom/model";
+import { getAppearanceSettings } from "@/lib/seasonal-appearance-store";
 export async function featureAdminAction() {
   await requireAdminCapability("manage_features");
   return {
+    appearance: await getAppearanceSettings().catch(() => null),
     features: await query(
       "SELECT * FROM feature_registry WHERE slug<>'fantasy' ORDER BY category,name",
     ),

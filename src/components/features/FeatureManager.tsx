@@ -1,5 +1,7 @@
 "use client";
 import { useState } from "react";
+import { AppearanceSettings } from "@/components/seasonal/AppearanceSettings";
+import type { AppearanceSettings as SeasonalSettings } from "@/lib/seasonal-appearance";
 import {
   featureAdminAction,
   saveFeatureBadgeAction,
@@ -11,7 +13,7 @@ type Row = Record<string, unknown>;
 export function FeatureManager({
   initial,
 }: {
-  initial: { features: Row[]; audit: Row[] };
+  initial: { features: Row[]; audit: Row[]; appearance: SeasonalSettings | null };
 }) {
   const [data, setData] = useState(initial),
     [message, setMessage] = useState(""),
@@ -42,6 +44,7 @@ export function FeatureManager({
         </p>
       </header>
       <div className={`${styles.body} ${workspace.body}`}>
+        {data.appearance ? <AppearanceSettings key={data.appearance.revision} initial={data.appearance} /> : <p role="status">Seasonal appearance could not be loaded. Check the database setup and refresh.</p>}
         {message && <p role="status">{message}</p>}
         {data.features.map((f) => (
           <form

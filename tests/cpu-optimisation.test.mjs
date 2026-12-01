@@ -209,13 +209,15 @@ test("only public feature successes are CDN cacheable; errors stay uncached and 
     },
   }).outputText;
   let fail = false;
+  const appearance = moduleAt("../src/lib/seasonal-appearance.ts");
   const exports = {};
   vm.runInNewContext(code, {
     exports,
-    require: (name) =>
-      name === "next/server"
-        ? { NextResponse: { json: (body, init) => Response.json(body, init) } }
-        : {
+    require: (name) => {
+      if (name === "next/server") return { NextResponse: { json: (body, init) => Response.json(body, init) } };
+      if (name === "@/lib/seasonal-appearance") return appearance;
+      if (name === "@/lib/seasonal-appearance-store") return { getAppearanceSettings: async () => ({ mainMode: "off", businessMode: "off", revision: 1 }) };
+      if (name === "@/lib/custom/service") return {
             query: async () => {
               if (fail) throw Error("DB unavailable");
               return [
@@ -227,7 +229,9 @@ test("only public feature successes are CDN cacheable; errors stay uncached and 
                 },
               ];
             },
-          },
+          };
+      throw Error("Unexpected dependency: " + name);
+    },
   });
   for (const origin of ["https://jktl.com.ng", "https://www.jktl.com.ng"]) {
     const r = await exports.GET(

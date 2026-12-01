@@ -1,6 +1,7 @@
 "use client";
 import { usePathname } from "next/navigation";
 import { startVisiblePolling } from "@/lib/browser/visible-polling";
+import { EMPTY_APPEARANCE, parsePublicAppearance, type PublicAppearance } from "@/lib/seasonal-appearance";
 import {
   createContext,
   useContext,
@@ -14,9 +15,10 @@ type Feature = {
   show_new: boolean;
   ends_at: string | null;
 };
-const Context = createContext<Feature[]>([]);
+const Context = createContext<{ features: Feature[]; appearance: PublicAppearance }>({ features: [], appearance: EMPTY_APPEARANCE });
 export function FeatureBadgeProvider({ children }: { children: ReactNode }) {
   const [features, setFeatures] = useState<Feature[]>([]);
+  const [appearance, setAppearance] = useState<PublicAppearance>(EMPTY_APPEARANCE);
   const pathname = usePathname();
   const badgesNeeded =
     !/^\/(?:template-canvas|chatbots|sites)(?:\/|$)/.test(pathname || "") &&
@@ -28,10 +30,11 @@ export function FeatureBadgeProvider({ children }: { children: ReactNode }) {
       try {
         const r = await fetch("/api/public/features", { cache: "default" });
         if (!r.ok) {
-          if (active) setFeatures([]);
+          if (active) { setFeatures([]); setAppearance(EMPTY_APPEARANCE); }
           return;
         }
         const d = await r.json();
+        if (active) setAppearance(parsePublicAppearance(d.appearance));
         if (active && Array.isArray(d.features)) {
           const now = Date.now();
           setFeatures(
@@ -44,7 +47,7 @@ export function FeatureBadgeProvider({ children }: { children: ReactNode }) {
           );
         }
       } catch {
-        if (active) setFeatures([]);
+        if (active) { setFeatures([]); setAppearance(EMPTY_APPEARANCE); }
       }
     }
     const stop = startVisiblePolling(refresh, 300000, 300000);
@@ -53,7 +56,10 @@ export function FeatureBadgeProvider({ children }: { children: ReactNode }) {
       stop();
     };
   }, [badgesNeeded]);
-  return <Context.Provider value={features}>{children}</Context.Provider>;
+  return <Context.Provider value={{ features, appearance }}>{children}</Context.Provider>;
+}
+export function useSeasonalAppearance(surface: keyof PublicAppearance) {
+  return useContext(Context).appearance[surface];
 }
 export function FeatureBadge({
   slug,
@@ -62,7 +68,7 @@ export function FeatureBadge({
   slug?: string;
   route?: string;
 }) {
-  const features = useContext(Context);
+  const { features } = useContext(Context);
   const normalized = route
     ?.split("?")[0]
     .replace(/^https:\/\/business\.jktl\.com\.ng/, "");
