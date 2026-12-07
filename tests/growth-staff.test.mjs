@@ -243,7 +243,7 @@ test("Growth staff use existing identity, least privilege, approved publishing, 
     const nav = permissions.navFor(session.role, session.permissions);
     assert.deepEqual(
       nav.map((n) => n.href),
-      ["/admin/team/payment-details", "/admin/team/structure", "/admin/knowledge", "/admin/growth"],
+      ["/admin/team/payment-details", "/admin/team/structure", "/admin/knowledge", "/admin/prospects", "/admin/prospects/outreach", "/admin/growth"],
     );
     for (const cap of [
       "record_payouts",
@@ -284,13 +284,15 @@ test("Growth staff use existing identity, least privilege, approved publishing, 
     update.set("note", "Discussed website options");
     await assert.rejects(actions.updateGrowthLeadAction(update));
     update.set("id", ownLead.id);
+    await assert.rejects(actions.updateGrowthLeadAction(update));
+    update.set("status", "qualified");
     await actions.updateGrowthLeadAction(update);
     update.set("status", "converted");
     await assert.rejects(actions.updateGrowthLeadAction(update));
     assert.equal(
       (await query("SELECT status FROM prospects WHERE id=$1", [ownLead.id]))[0]
         .status,
-      "contacted",
+      "qualified",
     );
     const draft = new FormData();
     for (const [k, v] of Object.entries({

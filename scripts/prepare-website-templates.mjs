@@ -65,6 +65,7 @@ if (!url) {
       "081_seasonal_appearance.sql",
       "082_client_website_drafts.sql",
       "083_sales_engine.sql",
+      "084_founder_outreach.sql",
     ].map((name) =>
       readFile(new URL(`../migrations/${name}`, import.meta.url), "utf8"),
     ),

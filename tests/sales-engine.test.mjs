@@ -9,7 +9,10 @@ import * as pricing from "../src/lib/website-pricing.ts";
 import * as subdomain from "../src/lib/subdomain.ts";
 const address = load("src/lib/websites/model.ts", { "@/lib/subdomain": subdomain });
 const model = load("src/lib/sales/model.ts", { "@/lib/website-templates": catalog, "@/lib/website-pricing": pricing });
-const store = load("src/lib/sales/store.ts", { "./model": model, "@/lib/website-pricing": pricing });
+const authority = load("src/lib/sales/authority.ts");
+const adminPermissions = load("src/lib/admin-permissions.ts");
+const store = load("src/lib/sales/store.ts", { "./model": model, "./authority": authority, "@/lib/website-pricing": pricing });
+const outreach = load("src/lib/sales/outreach.ts", { "./model": model, "./store": store, "./authority": authority });
 const payments = load("src/lib/sales/payments.ts", { "./model": model, "@/lib/billing": load("src/lib/billing.ts") });
 const draftModel = load("src/lib/client-websites/model.ts", { "@/lib/website-templates": catalog, "@/lib/subdomain": subdomain });
 const draftStore = load("src/lib/client-websites/store.ts", { "./model": draftModel, "@/lib/website-templates": catalog });
@@ -35,7 +38,7 @@ async function fixture() {
   await db.exec(readFileSync(new URL("083_sales_engine.sql", migrationRoot), "utf8"));
   const actor = { id: randomUUID(), role: "owner", name: "Owner", permissions: {} }, support = randomUUID();
   await q(`INSERT INTO admin_users(id,name,email,password_hash,role) VALUES($1,'Owner','owner@example.test','test','owner'),($2,'Support','support@example.test','test','support')`, [actor.id, support]);
-  let allowed = true, initCalls = 0;
+  let allowed = true, initCalls = 0, currentActor = actor;
   const notices = [], provider = { configured: true, ambiguous: false, result: null }, invalidations = [], usage = [], afterJobs = [];
   const ai = { enabled: false, result: null, calls: 0, requests: [], before: null };
   const aiTransport = { isDeepSeekConfigured: () => ai.enabled, chatComplete: async input => {
@@ -45,30 +48,39 @@ async function fixture() {
   } };
   const service = load("src/lib/sales/service.ts", {
     "server-only": {}, "@/lib/db/client": { getSql: () => ({ query: q }) },
-    "@/lib/admin-session": { requireAdminCapability: async cap => { assert.equal(cap, "run_lead_engine"); if (!allowed) throw Error("Unauthorized"); return actor; } },
+    "@/lib/admin-session": { requireAdminCapability: async cap => { const row=(await q("SELECT id,name,role,permission_overrides FROM admin_users WHERE id=$1 AND disabled_at IS NULL AND staff_revoked_at IS NULL",[currentActor.id]))[0]; if (!allowed || !row || !adminPermissions.can(row.role,cap,row.permission_overrides || {})) throw Error("Unauthorized"); return {...row,permissions:row.permission_overrides || {}}; } },
     "@/lib/security/auth-rate-limit": { authRateLimit: async () => {} },
     "@/lib/client-websites/store": draftStore, "@/lib/websites/model": address,
     "@/lib/template-selection": { templateBusinessType: () => "aesthetics" }, "@/lib/website-templates": catalog,
     "@/lib/paystack": { isPaystackConfigured: () => provider.configured, initializeDomainPayment: async input => { initCalls++; provider.input = input; if (provider.ambiguous) throw Error("timeout after provider accepted"); return { reference: input.reference, authorizationUrl: "https://checkout.paystack.com/test-fixture", accessCode: "fixture" }; }, verifyTransaction: async () => { if (!provider.result) throw Error("Payment not confirmed"); return provider.result; } },
-    "./model": model, "./store": store, "./payments": payments, "next/cache": { revalidatePath: path => invalidations.push(path) },
+    "./model": model, "./store": store, "./payments": payments, "./outreach": outreach, "./authority": authority, "@/lib/admin-permissions": adminPermissions, "next/cache": { revalidatePath: path => invalidations.push(path) },
   });
   const jobs = load("src/lib/sales/jobs.ts", {
     "server-only": {}, "node:crypto": { randomUUID },
     "@/lib/deepseek": aiTransport,
     "@/lib/ai/pricing": { aiUsageCostKobo: () => 0 },
     "@/lib/client-websites/service": { sendInvitationForOwner: async (owner, id, revision) => { const hash = createHash("sha256").update(id).digest("hex"); await draftStore.prepareInvitation(q, owner, id, revision, hash); await draftStore.invitationDelivery(q, owner, id, hash, "ACCEPTED"); notices.push({ id, hash }); } },
-    "./store": store, "./model": model, "./service": service, "./content": content,
+    "./store": store, "./model": model, "./service": service, "./content": content, "./authority": authority,
   });
   const actions = load("src/lib/actions/sales-actions.ts", {
     "next/cache": { revalidatePath: path => invalidations.push(path) }, "next/server": { after: fn => afterJobs.push(fn) },
     "@/lib/deepseek": aiTransport, "@/lib/ai/pricing": { aiUsageCostKobo: () => 0 },
     "@/lib/sales/service": service, "@/lib/sales/store": store, "@/lib/sales/model": model,
-    "@/lib/sales/discovery": discovery, "@/lib/sales/jobs": jobs,
+    "@/lib/sales/discovery": discovery, "@/lib/sales/jobs": jobs, "@/lib/sales/outreach": outreach, "@/lib/sales/authority": authority, "@/lib/admin-permissions": adminPermissions,
   });
   async function add(suffix = "") { await store.importLeads(q, actor.id, [lead(suffix)], "Business supplied details with permission"); const row = (await store.listLeads(q, { search: "Cedar Clinic " + suffix })).rows[0]; return row ? store.getLead(q,row.id) : undefined; }
-  async function permitted(row) { await store.updateLead(q, actor.id, row.id, row.version, { identity: { businessName: row.business_name, category: row.category, country: row.country, city: row.city, state: row.state, phone: row.phone, email: row.email, address: row.address, website: row.website, templateId: row.template_id }, requirements: { appointments: true, payments: true, active: true }, consent: "granted", evidence: "Owner authorized WhatsApp contact on the recorded call.", contactVerified: true, notes: "Discussed a website\nNext step: content review", stage: "qualified", assignedTo: actor.id }); return store.getLead(q, row.id); }
+  async function permitted(row) { await store.updateLead(q, actor.id, row.id, row.version, { identity: { businessName: row.business_name, category: row.category, country: row.country, city: row.city, state: row.state, phone: row.phone, email: row.email, address: row.address, website: row.website, templateId: row.template_id }, requirements: { appointments: true, payments: true, active: true }, consent: "granted", evidence: "Owner authorized WhatsApp contact on the recorded call.", contactVerified: true, notes: "Discussed a website\nNext step: content review", stage: "qualified", assignedTo: row.assigned_to || "" }); return store.getLead(q, row.id); }
+  async function contacted(row, reviewer=actor.id, founder=actor.id) {
+    row=await store.getLead(q,row.id);
+    if(!row.prepared_message) await outreach.savePreparedMessage(q,row.prepared_by || actor.id,row.id,row.version,"A personalized message for "+row.business_name,"introduction");
+    row=await store.getLead(q,row.id); await outreach.submitReview(q,row.prepared_by || actor.id,row.id,row.version);
+    row=await store.getLead(q,row.id); await outreach.reviewLead(q,reviewer,row.id,row.version,"approve",founder,"Reviewed the demo and message.");
+    row=await store.getLead(q,row.id); const attempt=await outreach.claimOutreach(q,founder,row.id,row.version);
+    await outreach.openOutreachTool(q,founder,row.id,attempt,"copy"); await outreach.completeOutreach(q,founder,row.id,attempt);
+    return store.getLead(q,row.id);
+  }
   async function prepared(suffix = "") {
-    let row = await permitted(await add(suffix)); await store.queueDemos(q, actor.id, [row.id], false); await jobs.runSalesJobs(); row = await store.getLead(q, row.id);
+    let row = await permitted(await add(suffix)); await store.queueDemos(q, actor.id, [row.id], false); await jobs.runSalesJobs(); row = await contacted(row);
     const draft = await service.approveOwner(actor.id, row.id, row.version, { name: "Confirmed Owner", email: `private${suffix}@example.test`, evidence: "Business owner authorized this account and approved the content.", approved: true });
     row = await store.getLead(q, row.id); const token = await store.issueOrder(q, actor.id, row, "growth");
     return { row, draft, token };
@@ -79,7 +91,7 @@ async function fixture() {
     const data = { status: "success", reference: order.reference, id: "12345" + Math.floor(Math.random()*1000000), currency: "NGN", amount: Number(order.amount_kobo), paid_at: new Date().toISOString(), metadata: { type: "sales_plan", orderId: order.id, planId: order.plan_id }, customer: { email: order.payer_email, customer_code: "CUS_fixture" } };
     return { order, data };
   }
-  return { db, q, actor, support, service, jobs, actions, notices, provider, invalidations, usage, ai, afterJobs, add, permitted, prepared, paidOrder, initCalls: () => initCalls, deny: () => { allowed = false; } };
+  return { db, q, actor, support, service, jobs, actions, notices, provider, invalidations, usage, ai, afterJobs, add, permitted, contacted, prepared, paidOrder, as: value => { currentActor = value; }, initCalls: () => initCalls, deny: () => { allowed = false; } };
 }
 
 function aiFixture(name) {
@@ -98,6 +110,199 @@ function aiFixture(name) {
   }),toolCalls:[],usage:{inputTokens:200,cachedInputTokens:0,outputTokens:350},model:'explicit-test-fixture',latencyMs:0,finishReason:'stop' };
 }
 
+async function teamMember(f, role, permissions = {}) {
+  const id = randomUUID();
+  await f.q(`INSERT INTO admin_users(id,name,email,password_hash,role,permission_overrides) VALUES($1,$2,$3,'fixture-only',$4,$5::jsonb)`, [id, role, id + '@example.test', role, JSON.stringify(permissions)]);
+  return { id, role, permissions };
+}
+async function readyForOutreach(f, suffix = '81', consent = 'granted', kind = 'introduction') {
+  let row = await f.permitted(await f.add(suffix));
+  if (consent !== 'granted') await f.q(`UPDATE sales_leads SET consent=$2 WHERE prospect_id=$1`, [row.id, consent]);
+  await store.queueDemos(f.q, f.actor.id, [row.id], false); await f.jobs.runSalesJobs();
+  row = await store.getLead(f.q, row.id);
+  await outreach.savePreparedMessage(f.q, f.actor.id, row.id, row.version, 'Reviewed message for ' + row.business_name, kind);
+  row = await store.getLead(f.q, row.id); await outreach.submitReview(f.q, f.actor.id, row.id, row.version);
+  row = await store.getLead(f.q, row.id); await outreach.reviewLead(f.q, f.actor.id, row.id, row.version, 'approve', f.actor.id, 'Reviewed business facts and links.');
+  return store.getLead(f.q, row.id);
+}
+
+test('Sales preparation and review permissions match SQL, preserve analyst read-only and respect revocation', async () => {
+  const f = await fixture();
+  try {
+    await f.db.exec(readFileSync(new URL('../migrations/084_founder_outreach.sql', import.meta.url), 'utf8'));
+    for (const role of ['owner','executive_associate','growth_gaming_lead','support','affiliate_manager','writer','editor','analyst']) {
+      for (const permissions of [{}, {prepare_sales_leads:true,growth_leads:false}, {prepare_sales_leads:false,growth_leads:true}]) {
+        const member = await teamMember(f, role, permissions);
+        const sql = (await f.q(`SELECT ${authority.activePreparer('$1')} prepare,${authority.activeReviewer('$1')} review`, [member.id]))[0];
+        assert.equal(sql.prepare, adminPermissions.can(role, 'prepare_sales_leads', permissions), role);
+        assert.equal(sql.review, adminPermissions.can(role, 'review_sales_leads', permissions), role);
+        if (role !== 'owner') assert.equal(adminPermissions.can(role, 'run_lead_engine', {run_lead_engine:true,...permissions}), false);
+        await f.q('UPDATE admin_users SET staff_revoked_at=now() WHERE id=$1', [member.id]);
+        assert.equal((await f.q(`SELECT ${authority.activePreparer('$1')} allowed`, [member.id]))[0].allowed, false);
+      }
+    }
+  } finally { await f.db.close(); }
+});
+
+test('team prepares, Executive Associate approves, Founder contacts and verified payment activates the same team-created website', async () => {
+  const f = await fixture();
+  try {
+    const preparer = await teamMember(f, 'growth_gaming_lead'), reviewer = await teamMember(f, 'executive_associate');
+    f.as(preparer);
+    const added = await f.actions.importSalesLeadsAction([lead('72')], 'Business provided these details with permission', true);
+    assert.equal(added.ok, true); let row = await store.getLead(f.q, added.ids[0]);
+    assert.equal(row.prepared_by, preparer.id); assert.equal(row.assigned_to, null);
+    const generated = await f.actions.generateSalesDemoAction(row.id, false, {version:row.version,changes:{identity:lead('72'),requirements:{payments:true},consent:'granted',evidence:'Owner consented to WhatsApp outreach on the recorded call.',contactVerified:true,notes:'Prepare a relevant demonstration',stage:'qualified',assignedTo:''}});
+    assert.equal(generated.ok, true); assert.ok(generated.url); assert.ok(await f.service.publicDemo((await store.getLead(f.q,row.id)).demo_public_id));
+    assert.equal((await f.actions.prepareSalesMessageAction(row.id, 'demonstration', false)).ok, true);
+    row = await store.getLead(f.q, row.id);
+    assert.equal((await f.actions.submitSalesReviewAction(row.id,row.version)).ok, true);
+    assert.equal((await f.actions.reviewSalesOutreachAction(row.id,row.version,'approve',f.actor.id,'Not authorized')).ok, false);
+    assert.equal((await f.actions.claimSalesOutreachAction(row.id,row.version)).ok, false);
+    assert.equal((await f.actions.approveSalesOwnerAction(row.id,row.version,{name:'Owner',email:'owner@example.test',evidence:'Not authorized to close',approved:true})).ok, false);
+    assert.equal((await f.actions.issueSalesPaymentAction(row.id,'growth')).ok, false);
+    assert.equal((await f.actions.processSalesJobsAction(3)).ok, false, 'preparer cannot run paid-owner jobs');
+    f.as(reviewer); row = await store.getLead(f.q,row.id);
+    const report = await f.service.dashboard(reviewer.id); assert.deepEqual(report.payments, {}); assert.deepEqual(report.costs, []);
+    assert.equal((await f.actions.reviewSalesOutreachAction(row.id,row.version,'approve',f.actor.id,'Reviewed the demonstration, message, plan and consent.')).ok,true);
+    row=await store.getLead(f.q,row.id); assert.equal(row.outreach_status,'ready'); assert.equal(row.reviewed_by,reviewer.id); assert.equal(row.prepared_by,preparer.id);
+    assert.equal((await f.actions.claimSalesOutreachAction(row.id,row.version)).ok,false, 'reviewer cannot contact');
+    f.as(f.actor);
+    const reserved=await f.actions.claimSalesOutreachAction(row.id,row.version); assert.equal(reserved.ok,true);
+    const tool=await f.actions.openSalesOutreachToolAction(row.id,reserved.attemptId,'whatsapp'); assert.equal(tool.ok,true); assert.match(tool.url,/^https:\/\/wa\.me\//);
+    assert.equal((await f.actions.finishSalesOutreachAction(row.id,reserved.attemptId,true,'')).ok,true);
+    row=await store.getLead(f.q,row.id);
+    assert.equal((await f.actions.approveSalesOwnerAction(row.id,row.version,{name:'Authorized Owner',email:'private-team-sale@example.test',evidence:'Business owner approved the content and authorized this account.',approved:true})).ok,true);
+    row=await store.getLead(f.q,row.id); const token=await store.issueOrder(f.q,f.actor.id,row,'growth');
+    const {order,data}=await f.paidOrder(token); await f.service.handleSalesEvent('charge.success',data); await f.jobs.runSalesOrderJobs(order.reference);
+    assert.equal(f.notices.length,1,'team-created lead uses Founder-owned handover authorization');
+    await claim.claimWebsite(f.q,{hash:f.notices[0].hash,revision:0,subdomain:'team-prepared-sale',siteId:randomUUID(),userId:randomUUID(),organizationId:randomUUID(),passwordHash:'explicit-fixture-hash'});
+    await f.jobs.runSalesOrderJobs(order.reference);
+    row=await store.getLead(f.q,row.id); assert.equal(row.outreach_status,'converted'); assert.equal(row.live_published,true);
+    const safe=await f.service.detail(row.id,reviewer.id); assert.equal(safe.lead.owner_email,''); assert.equal(safe.lead.order_reference,null); assert.equal(safe.lead.amount_kobo,null);
+  } finally { await f.db.close(); }
+});
+
+test('preparers cannot read or mutate other preparers leads, and revoked access stops pending demonstrations', async () => {
+  const f=await fixture();
+  try {
+    const a=await teamMember(f,'support',{prepare_sales_leads:true}), b=await teamMember(f,'growth_gaming_lead'); f.as(a);
+    const added=await f.actions.importSalesLeadsAction([lead('73')],'Authorized business source',true); assert.equal(added.ok,true); const id=added.ids[0];
+    f.as(b); assert.equal((await store.listLeads(f.q,{actor:b.id})).rows.length,0);
+    await assert.rejects(()=>f.service.detail(id,b.id));
+    assert.equal((await f.actions.generateSalesDemoAction(id,false)).ok,false);
+    assert.equal((await f.actions.prepareSalesMessageAction(id,'introduction',false)).ok,false);
+    assert.equal((await f.actions.queueSalesDemosAction([id],false)).queued,0);
+    f.as(a); assert.equal((await f.actions.queueSalesDemosAction([id],false)).queued,1);
+    await f.q(`UPDATE admin_users SET permission_overrides='{}'::jsonb WHERE id=$1`,[a.id]);
+    assert.equal((await f.actions.generateSalesDemoAction(id,false)).ok,false);
+    await f.jobs.runSalesJobs(); assert.equal((await store.getLead(f.q,id)).demo_public_id,null);
+    await assert.rejects(()=>f.service.dashboard(a.id));
+  } finally { await f.db.close(); }
+});
+
+test('submitted content locks preparation; stale reviews and non-Founder assignment fail, and edits require another approval', async () => {
+  const f=await fixture();
+  try {
+    const reviewer=await teamMember(f,'executive_associate'); let row=await f.permitted(await f.add('74'));
+    await assert.rejects(()=>outreach.submitReview(f.q,f.actor.id,row.id,row.version));
+    await store.queueDemos(f.q,f.actor.id,[row.id],false); await f.jobs.runSalesJobs(); row=await store.getLead(f.q,row.id);
+    await outreach.savePreparedMessage(f.q,f.actor.id,row.id,row.version,'Draft for a checked business.','introduction','high'); row=await store.getLead(f.q,row.id);
+    await outreach.submitReview(f.q,f.actor.id,row.id,row.version); const oldVersion=row.version; row=await store.getLead(f.q,row.id);
+    await assert.rejects(()=>outreach.savePreparedMessage(f.q,f.actor.id,row.id,row.version,'Changing a submitted message.','introduction'));
+    await assert.rejects(()=>outreach.reviewLead(f.q,reviewer.id,row.id,oldVersion,'approve',f.actor.id,''));
+    await assert.rejects(()=>outreach.reviewLead(f.q,reviewer.id,row.id,row.version,'approve',reviewer.id,''));
+    await outreach.reviewLead(f.q,reviewer.id,row.id,row.version,'approve',f.actor.id,'Ready'); row=await store.getLead(f.q,row.id);
+    const approvedRevision=row.reviewed_content_version;
+    await outreach.reviewLead(f.q,reviewer.id,row.id,row.version,'return','','Prepare a more relevant message.'); row=await store.getLead(f.q,row.id);
+    assert.equal(row.reviewed_at,null); assert.ok(row.content_version>approvedRevision);
+    await assert.rejects(()=>outreach.claimOutreach(f.q,f.actor.id,row.id,row.version));
+    await outreach.savePreparedMessage(f.q,f.actor.id,row.id,row.version,'New draft after review.','introduction'); row=await store.getLead(f.q,row.id);
+    await outreach.submitReview(f.q,f.actor.id,row.id,row.version); row=await store.getLead(f.q,row.id);
+    await outreach.reviewLead(f.q,reviewer.id,row.id,row.version,'approve',f.actor.id,'Checked new version'); row=await store.getLead(f.q,row.id);
+    assert.equal(row.reviewed_content_version,row.content_version);
+  } finally { await f.db.close(); }
+});
+
+test('competing contact reservations and repeat confirmations produce one outreach event; ambiguous opened attempts never expire into a retry', async () => {
+  const f=await fixture();
+  try {
+    let row=await readyForOutreach(f,'75'); const other=await teamMember(f,'owner');
+    await assert.rejects(()=>outreach.claimOutreach(f.q,other.id,row.id,row.version));
+    const result=await Promise.allSettled([outreach.claimOutreach(f.q,f.actor.id,row.id,row.version),outreach.claimOutreach(f.q,f.actor.id,row.id,row.version)]);
+    assert.equal(result.filter(r=>r.status==='fulfilled').length,1); const attempt=result.find(r=>r.status==='fulfilled').value;
+    await assert.rejects(()=>outreach.openOutreachTool(f.q,other.id,row.id,attempt,'copy'));
+    await outreach.openOutreachTool(f.q,f.actor.id,row.id,attempt,'copy');
+    await f.q(`UPDATE sales_outreach_attempts SET reserved_until=now()-interval '1 day' WHERE id=$1`,[attempt]); row=await store.getLead(f.q,row.id);
+    await assert.rejects(()=>outreach.claimOutreach(f.q,f.actor.id,row.id,row.version));
+    await assert.rejects(()=>outreach.reviewLead(f.q,f.actor.id,row.id,row.version,'return','','Do not retry an unresolved contact.'));
+    await outreach.completeOutreach(f.q,f.actor.id,row.id,attempt); await outreach.completeOutreach(f.q,f.actor.id,row.id,attempt);
+    assert.equal(Number((await f.q(`SELECT count(*) n FROM sales_events WHERE prospect_id=$1 AND kind='CONTACT_RECORDED'`,[row.id]))[0].n),1);
+    row=await store.getLead(f.q,row.id); assert.equal(row.outreach_status,'contacted');
+    await assert.rejects(()=>outreach.claimOutreach(f.q,f.actor.id,row.id,row.version));
+    assert.equal((await f.actions.recordSalesContactAction(row.id,'introduction','Bypass without reservation')).ok,false);
+  } finally { await f.db.close(); }
+});
+
+test('WhatsApp requires explicit consent; unknown permission, country blocks and opt-outs remain effective after review', async () => {
+  const f=await fixture();
+  try {
+    await f.q(`UPDATE outreach_country_rules SET rule='permitted' WHERE country_code='NG'`);
+    let row=await readyForOutreach(f,'76','permission_only','permission'); const attempt=await outreach.claimOutreach(f.q,f.actor.id,row.id,row.version);
+    await assert.rejects(()=>outreach.openOutreachTool(f.q,f.actor.id,row.id,attempt,'whatsapp'));
+    assert.match((await outreach.openOutreachTool(f.q,f.actor.id,row.id,attempt,'call')).url,/^tel:\+234/);
+    await f.q(`UPDATE outreach_country_rules SET rule='blocked' WHERE country_code='NG'`);
+    await assert.rejects(()=>outreach.openOutreachTool(f.q,f.actor.id,row.id,attempt,'copy'));
+    await assert.rejects(()=>outreach.completeOutreach(f.q,f.actor.id,row.id,attempt));
+    await f.q(`UPDATE outreach_country_rules SET rule='permitted' WHERE country_code='NG'`);
+    await outreach.recordOptOut(f.q,f.actor.id,row.id,'Business asked to stop contact today during our conversation.');
+    await assert.rejects(()=>outreach.openOutreachTool(f.q,f.actor.id,row.id,attempt,'copy'));
+    row=await store.getLead(f.q,row.id); assert.equal(row.outreach_status,'declined'); assert.equal(row.next_followup_at,null);
+    let unknown=await readyForOutreach(f,'77','unknown');
+    await assert.rejects(()=>outreach.claimOutreach(f.q,f.actor.id,unknown.id,unknown.version));
+    const reviewer=await teamMember(f,'executive_associate');
+    f.as(reviewer); assert.equal((await f.actions.openSalesOutreachToolAction(row.id,attempt,'call')).ok,false);
+    assert.equal((await f.actions.updateSalesConversationAction(unknown.id,unknown.version,{notes:'Not permitted',followUp:'',status:'converted'})).ok,false);
+  } finally { await f.db.close(); }
+});
+
+test('Founder follow-ups retain conversation notes and WAT dates but require a new reviewed message revision', async () => {
+  const f=await fixture();
+  try {
+    let row=await readyForOutreach(f,'78'); const attempt=await outreach.claimOutreach(f.q,f.actor.id,row.id,row.version);
+    await outreach.openOutreachTool(f.q,f.actor.id,row.id,attempt,'copy'); await outreach.completeOutreach(f.q,f.actor.id,row.id,attempt); row=await store.getLead(f.q,row.id);
+    const followUp=new Date(Date.now()+7*86400000).toISOString();
+    await outreach.updateConversation(f.q,f.actor.id,row.id,row.version,{notes:'Owner asked for next-week follow-up.',followUp,status:'interested'});
+    row=await store.getLead(f.q,row.id); assert.equal(row.outreach_status,'interested'); assert.match(row.notes,/next-week/); assert.equal(new Date(row.next_followup_at).toISOString(),followUp);
+    await assert.rejects(()=>outreach.updateConversation(f.q,f.actor.id,row.id,row.version,{notes:'No fake conversion',followUp,status:'converted'}));
+    await assert.rejects(()=>outreach.updateConversation(f.q,f.actor.id,row.id,row.version,{notes:'No order exists',followUp,status:'payment_pending'}));
+    const reviewer=await teamMember(f,'executive_associate');
+    await outreach.reviewLead(f.q,reviewer.id,row.id,row.version,'return','','Prepare the agreed follow-up message.'); row=await store.getLead(f.q,row.id);
+    await outreach.savePreparedMessage(f.q,f.actor.id,row.id,row.version,'The follow-up requested by '+row.business_name,'first_followup'); row=await store.getLead(f.q,row.id);
+    await outreach.submitReview(f.q,f.actor.id,row.id,row.version); row=await store.getLead(f.q,row.id);
+    await outreach.reviewLead(f.q,reviewer.id,row.id,row.version,'approve',f.actor.id,'Approved requested follow-up'); row=await store.getLead(f.q,row.id);
+    const second=await outreach.claimOutreach(f.q,f.actor.id,row.id,row.version); assert.notEqual(second,attempt);
+    assert.equal(Number((await f.q(`SELECT count(*) n FROM sales_outreach_attempts WHERE prospect_id=$1`,[row.id]))[0].n),2);
+  } finally { await f.db.close(); }
+});
+
+test('different imported businesses sharing a phone cannot receive duplicate outreach; a failed claim leaves no partial contact locks', async () => {
+  const f=await fixture();
+  try {
+    const first=await readyForOutreach(f,'79'), second=await readyForOutreach(f,'80');
+    // Simulate a historical duplicate that predates the new import guard.
+    await f.q('UPDATE prospects SET phone=$2 WHERE id=$1',[second.id,first.phone]);
+    const attempt=await outreach.claimOutreach(f.q,f.actor.id,first.id,first.version);
+    const count=Number((await f.q('SELECT count(*) n FROM sales_outreach_contact_keys'))[0].n);
+    await assert.rejects(()=>outreach.claimOutreach(f.q,f.actor.id,second.id,second.version));
+    assert.equal(Number((await f.q('SELECT count(*) n FROM sales_outreach_contact_keys'))[0].n),count);
+    await outreach.releaseOutreach(f.q,f.actor.id,first.id,attempt,'Confirmed no message or call was made during this reservation.');
+    assert.equal(Number((await f.q('SELECT count(*) n FROM sales_outreach_contact_keys'))[0].n),0);
+    const refreshed=await store.getLead(f.q,second.id);
+    assert.ok(await outreach.claimOutreach(f.q,f.actor.id,second.id,refreshed.version));
+  } finally { await f.db.close(); }
+});
+
 test("core sale works without Google: manual add, selected template, AI demo, private link, authorized message, payment and owner activation", async () => {
   const f = await fixture();
   try {
@@ -106,7 +311,7 @@ test("core sale works without Google: manual add, selected template, AI demo, pr
     let row = await store.getLead(f.q,added.ids[0]); f.ai.enabled=true; f.ai.result=aiFixture(row.business_name);
     const templateId=catalog.websiteTemplates.find(template=>template.sourceId&&template.kind!=="blank").id;
     assert.ok(model.templateOptions().some(template=>template.id===templateId));
-    const generated = await f.actions.generateSalesDemoAction(row.id,true,{version:row.version,changes:{identity:{...lead("41"),templateId},requirements:{appointments:true,payments:true},consent:"granted",evidence:"Owner expressly authorized WhatsApp contact and the demonstration.",contactVerified:true,notes:"Discussed a website\nOwner will review the copy.",stage:"qualified",assignedTo:f.actor.id}});
+    const generated = await f.actions.generateSalesDemoAction(row.id,true,{version:row.version,changes:{identity:{...lead("41"),templateId},requirements:{appointments:true,payments:true},consent:"granted",evidence:"Owner expressly authorized WhatsApp contact and the demonstration.",contactVerified:true,notes:"Discussed a website\nOwner will review the copy.",stage:"qualified",assignedTo:row.assigned_to || ""}});
     assert.equal(generated.ok,true); assert.equal(generated.state,"ready"); assert.equal(generated.mode,"ai_assisted"); assert.equal(f.ai.calls,1);
     row=await store.getLead(f.q,row.id); assert.equal(row.template_id,templateId);
     const demo=await f.service.publicDemo(row.demo_public_id), fixtureCopy=JSON.parse(f.ai.result.content);
@@ -116,8 +321,9 @@ test("core sale works without Google: manual add, selected template, AI demo, pr
     assert.ok(!JSON.stringify(f.ai.requests).includes("public41@example.test"));
     const repeated=await f.actions.generateSalesDemoAction(row.id,true); assert.equal(repeated.url,generated.url); assert.equal(f.ai.calls,1);
     const draftMessage=await f.actions.prepareSalesMessageAction(row.id,"demonstration");
-    assert.equal(draftMessage.ok,true); assert.equal(draftMessage.canContact,true); assert.ok(draftMessage.text.includes(generated.url)); assert.ok(draftMessage.text.includes(row.business_name));
-    assert.equal((await f.actions.recordSalesContactAction(row.id,"demonstration",draftMessage.text)).ok,true);
+    assert.equal(draftMessage.ok,true); assert.equal(draftMessage.canContact,false); assert.ok(draftMessage.text.includes(generated.url)); assert.ok(draftMessage.text.includes(row.business_name));
+    assert.equal((await f.actions.recordSalesContactAction(row.id,"demonstration",draftMessage.text)).ok,false);
+    await f.contacted(row);
     row=await store.getLead(f.q,row.id);
     const approval=await f.actions.approveSalesOwnerAction(row.id,row.version,{name:"Authorized Owner",email:"private-sale@example.test",evidence:"Owner approved the business identity, services, photographs and copy.",approved:true});
     assert.equal(approval.ok,true);
@@ -213,10 +419,10 @@ test("demonstrations are durable and view-only; consent, opt-outs and follow-ups
     // Contact edits revoke the previous demo, preventing stale public details.
     assert.equal(row.demo_public_id, null); assert.match(row.notes, /\nNext step/);
     await store.queueDemos(f.q, f.actor.id, [row.id], false); await f.jobs.runSalesJobs(); row = await store.getLead(f.q, row.id);
-    await store.recordContact(f.q, f.actor.id, row, "introduction", "A reviewed message, sent manually.");
+    await f.contacted(row);
     row = await store.getLead(f.q, row.id); assert.ok(row.next_followup_at);
     const previous = row.version;
-    await store.updateLead(f.q, f.actor.id, row.id, previous, { identity: lead(), requirements: {}, consent: "opted_out", evidence: "Asked us to stop", contactVerified: true, notes: "No further contact", stage: "not_interested", assignedTo: f.actor.id });
+    await outreach.recordOptOut(f.q, f.actor.id, row.id, "Owner asked us to stop all further contact today.");
     row = await store.getLead(f.q, row.id);
     assert.equal(row.next_followup_at, null); assert.equal(await f.service.publicDemo(demo.public_id || "00000000-0000-0000-0000-000000000000"), null);
     assert.equal(model.salesMessage(row, "introduction", "https://business.jktl.com.ng").whatsapp, null);
@@ -250,7 +456,7 @@ test("verified payment plus approved owner acceptance grants one annual plan and
     // another workspace through this acquisition checkout.
     assert.equal((await store.importLeads(f.q, f.actor.id, [{ ...lead("91"), email: order.payer_email }], "Authorized fixture")).imported, 0);
     let second = await f.permitted(await f.add("92"));
-    await store.queueDemos(f.q, f.actor.id, [second.id], false); await f.jobs.runSalesJobs(); second = await store.getLead(f.q, second.id);
+    await store.queueDemos(f.q, f.actor.id, [second.id], false); await f.jobs.runSalesJobs(); second = await f.contacted(second);
     await f.service.approveOwner(f.actor.id, second.id, second.version, { name: "Confirmed Owner", email: order.payer_email, evidence: "Owner approved a second demonstration for review.", approved: true });
     second = await store.getLead(f.q, second.id);
     await assert.rejects(() => store.issueOrder(f.q, f.actor.id, second, "elite"), /already has a paid workspace/);

@@ -1,5 +1,5 @@
 "use client";
-import { ArrowUpRight, Sparkles } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 
 import { T } from "@/components/i18n/LanguageProvider";
 import { useState, useEffect } from "react";
@@ -212,9 +212,9 @@ export function TemplateEditor({
         </a>
         <Link
           href={siteId ? `/business/plans?site=${siteId}` : "/business/plans"}
-          className="rounded-full bg-[#c9a84c] px-6 py-3 font-semibold text-[#060e2a] shadow-md"
+          className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#c9a84c] px-6 py-3 font-semibold text-[#060e2a] shadow-md"
         >
-          Upgrade <Sparkles size={18} aria-hidden="true" style={{display:"inline-block",verticalAlign:"middle"}} />
+          Upgrade
         </Link>
       </nav>
       <div className="flex flex-wrap items-center justify-between gap-4">

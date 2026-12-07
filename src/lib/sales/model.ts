@@ -1,3 +1,4 @@
+import type { OutreachFields } from "./outreach-model";
 import { getWebsiteTemplate, websiteTemplates, templateDraft, parseWebsiteDocument, type WebsiteDocument } from "@/lib/website-templates";
 import { websitePlanQuote, type PlanId } from "@/lib/website-pricing";
 
@@ -15,7 +16,7 @@ export type LeadInput = {
   businessName: string; category: string; country: string; city: string; state?: string;
   address?: string; phone?: string; email?: string; website?: string; templateId?: string;
 };
-export type LeadRow = {
+export type LeadRow = Partial<OutreachFields> & {
   country_rule?: string; handover_job_status?: string; handover_job_error?: string;
   live_subdomain?: string | null; live_published?: boolean;
   id: string; business_name: string; category: string; country: string; city: string; state: string;
@@ -39,7 +40,7 @@ export type DashboardData = {
   costs: { provider: string; calls: number; tokens: string; estimated_kobo: string; unpriced_calls: number }[];
 };
 export type HistoryItem = { id: string; kind: string; detail: Record<string, unknown>; created_at: string };
-export type LeadSummary = Pick<LeadRow, "id" | "business_name" | "category" | "country" | "city" | "stage" | "score" | "next_followup_at">;
+export type LeadSummary = Partial<LeadRow> & Pick<LeadRow, "id" | "business_name" | "category" | "country" | "city" | "stage" | "score" | "next_followup_at">;
 export const uuid = (value: unknown): string => {
   if (typeof value !== "string" || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value)) throw Error("Choose a valid record.");
   return value;

@@ -49,3 +49,14 @@ export async function assignGrowthLeadAction(f: FormData) {
   });
   revalidatePath("/admin/growth/leads");
 }
+/** Optional preparation access uses the existing Team permission overrides.
+ * It never grants review, contact, payment, negotiation or closing authority. */
+export async function configureSalesPreparationAction(f: FormData) {
+  const actor = await growth("manage_team"), target = uuid(f.get("id")), enabled = f.get("enabled") === "on";
+  const rows = await query(`WITH changed AS(UPDATE admin_users SET permission_overrides=COALESCE(permission_overrides,'{}'::jsonb)||jsonb_build_object('prepare_sales_leads',$2::boolean) WHERE id=$1 AND role IN('support','affiliate_manager','writer','editor') RETURNING id),
+    ended AS(DELETE FROM admin_sessions WHERE admin_user_id IN(SELECT id FROM changed))
+    INSERT INTO distribution_audit(actor_id,event,detail) SELECT $3,'SALES_PREPARATION_PERMISSION',jsonb_build_object('member',id,'enabled',$2::boolean) FROM changed RETURNING id`, [target, enabled, actor.id]);
+  if (!rows[0]) throw Error("Choose an eligible team member.");
+  revalidatePath("/admin/team");
+  revalidatePath("/admin/prospects", "layout");
+}

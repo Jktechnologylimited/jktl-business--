@@ -4,7 +4,7 @@ export type WorkspaceLink = { href: string; label: string };
 const SECTIONS = [
   { id: "customers", label: "Customers", routes: ["/admin", "/admin/client-websites", "/admin/custom-projects", "/admin/emails/renewals", "/admin/support", "/admin/support/follow-ups", "/admin/partner-support", "/admin/reviews"] },
   { id: "communications", label: "Communications", routes: ["/admin/emails", "/admin/broadcasts", "/admin/content", "/admin/chatbot"] },
-  { id: "growth", label: "Growth & programmes", routes: ["/admin/prospects", "/admin/affiliates", "/admin/partners", "/admin/distribution", "/admin/growth"] },
+  { id: "growth", label: "Growth & programmes", routes: ["/admin/prospects", "/admin/prospects/outreach", "/admin/affiliates", "/admin/partners", "/admin/distribution", "/admin/growth"] },
   { id: "services", label: "Services", routes: ["/admin/domains", "/admin/business-email", "/admin/website-refunds", "/admin/features"] },
   { id: "company", label: "Company & team", routes: ["/admin/insights", "/admin/team", "/admin/team/structure", "/admin/team/payments"] },
   { id: "help", label: "Your workspace", routes: ["/admin/knowledge", "/admin/team/payment-details"] },

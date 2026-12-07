@@ -67,6 +67,9 @@ export type AdminCapability =
   | "manage_affiliates"
   | "record_payouts"
   | "run_lead_engine"
+  | "prepare_sales_leads"
+  | "review_sales_leads"
+  | "view_sales_workspace"
   | "import_leads"
   | "manage_company_finance"
   | "view_company_finance"
@@ -136,6 +139,13 @@ export function can(
   overrides: Record<string, boolean> = {},
 ): boolean {
   if (role === "owner") return true;
+  if (capability === "review_sales_leads") return role === "executive_associate";
+  if (capability === "prepare_sales_leads") {
+    if (role === "executive_associate") return true;
+    if (role === "growth_gaming_lead") return can(role, "growth_leads", overrides);
+    return ["support", "affiliate_manager", "writer", "editor"].includes(role) && overrides.prepare_sales_leads === true;
+  }
+  if (capability === "view_sales_workspace") return can(role, "prepare_sales_leads", overrides) || can(role, "review_sales_leads", overrides);
   if (capability === "view_company_finance")
     return role === "analyst" && overrides.view_company_finance === true;
   if (capability === "manage_company_finance") return false;
@@ -188,7 +198,7 @@ export const ROLE_LABEL: Record<AdminRole, string> = {
 
 export const ROLE_DESCRIPTION: Record<AdminRole, string> = {
   executive_associate:
-    "Coordinate operations, support, email communications and operational reports. No payouts, financial changes, credentials, team management or infrastructure changes.",
+    "Coordinate operations, support, communications and reports. Review prepared sales leads and assign outreach to the Founder. No external sales outreach, payouts, financial changes, credentials or team management.",
   growth_gaming_lead:
     "Marketing execution, customer acquisition, affiliate and partner growth, community engagement, and approved JKTL Games content. No financial, infrastructure or team management authority.",
   support:
@@ -343,8 +353,9 @@ export const ADMIN_NAV: AdminNavItem[] = [
   {
     href: "/admin/prospects",
     label: "Sales Engine",
-    capability: "run_lead_engine",
+    capability: "view_sales_workspace",
   },
+  { href: "/admin/prospects/outreach", label: "Founder Outreach Queue", capability: "view_sales_workspace" },
   {
     href: "/admin/broadcasts",
     label: "Broadcasts",

@@ -1,5 +1,4 @@
 "use client";
-import { Sparkles } from "lucide-react";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -52,9 +51,9 @@ export function SiteList({ mode }: { mode: "demo" | "live" }) {
         <div className="flex flex-wrap gap-3">
           <Link
             href="/business/plans"
-            className="inline-flex items-center gap-2 rounded-full bg-[#c9a84c] px-6 py-3 font-semibold text-[#060e2a] shadow-md ring-2 ring-[#c9a84c]/30"
+            className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#c9a84c] px-6 py-3 font-semibold text-[#060e2a] shadow-md ring-2 ring-[#c9a84c]/30"
           >
-            Upgrade <ArrowUpRight size={18} />
+            Upgrade
           </Link>
           {(manage || mode !== "live") && (
             <Link
@@ -218,9 +217,9 @@ export function SiteList({ mode }: { mode: "demo" | "live" }) {
                     ? "/business/plans?site=" + s.id
                     : "/business/plans"
                 }
-                className="rounded-full bg-[#c9a84c] px-4 py-2 font-semibold text-[#060e2a]"
+                className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#c9a84c] px-4 py-2 font-semibold text-[#060e2a]"
               >
-                Upgrade <Sparkles size={18} aria-hidden="true" style={{display:"inline-block",verticalAlign:"middle"}} />
+                Upgrade
               </Link>
             </div>
           </article>

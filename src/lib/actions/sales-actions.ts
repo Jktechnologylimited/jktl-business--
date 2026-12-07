@@ -6,12 +6,15 @@ import { chatComplete, isDeepSeekConfigured } from "@/lib/deepseek";
 import { aiUsageCostKobo } from "@/lib/ai/pricing";
 import { query, operator, origin, approveOwner, checkout, confirmOrder, saveCampaign, logUsage, paymentsConfigured } from "@/lib/sales/service";
 import * as store from "@/lib/sales/store";
-import { clean, uuid, salesMessage, permission, MESSAGE_KINDS, type LeadInput, type MessageKind } from "@/lib/sales/model";
+import { clean, uuid, salesMessage, type LeadInput, type MessageKind } from "@/lib/sales/model";
 import { searchPlaces, type DiscoveryInput } from "@/lib/sales/discovery";
 import { runSalesJobs, runSalesOrderJobs } from "@/lib/sales/jobs";
+import { can } from "@/lib/admin-permissions";
+import { editableLead, assignedFounder } from "@/lib/sales/authority";
+import * as outreach from "@/lib/sales/outreach";
 
 const fail = (error: unknown) => ({ ok: false as const, error: error instanceof Error && /^(Check |Choose |Import |Describe |Use |Confirm |Record |Contact |Demo |Generate |Conversion |A converted|An order|Create |Edit |Review |This |The |Payment |Could not prepare|An |Owner |Google |A different)/.test(error.message) ? error.message : "Could not complete this sales action. Reload and check the saved result before retrying." });
-const refresh = () => revalidatePath("/admin/prospects");
+const refresh = () => { revalidatePath("/admin/prospects"); revalidatePath("/admin/prospects/outreach"); };
 export async function importSalesLeadsAction(rows: LeadInput[], source: string, authorized: boolean) {
   try {
     const actor = await operator("import", 20);
@@ -37,7 +40,7 @@ export async function queueSalesDemosAction(ids: string[], useAi: boolean) {
 export async function generateSalesDemoAction(id: string, useAi = true, input?: { version: number; changes: Parameters<typeof store.updateLead>[4] }) {
   try {
     const actor = await operator("generate-demo", 20);
-    const lead = await store.getLead(query, uuid(id));
+    const lead = await outreach.accessibleLead(query, actor.id, uuid(id), true);
     if (!lead || lead.suppressed || ["converted", "not_interested"].includes(lead.stage)) throw Error("This lead is closed or unavailable.");
     if (lead.handover_draft_id) throw Error("Edit the approved website in Client websites; its handover content is protected.");
     if (input) await store.updateLead(query, actor.id, lead.id, input.version, input.changes);
@@ -53,32 +56,35 @@ export async function generateSalesDemoAction(id: string, useAi = true, input?: 
     return { ok: true as const, state: "ready" as const, url: `${origin()}/sales-preview/${saved.demo_public_id}`, mode: saved.generation_mode || "template", message: saved.generation_mode === "ai_assisted" ? "Your AI-personalized demonstration and private preview are ready." : "Your personalized template preview is ready. AI was unavailable, reached its limit or returned copy needing review; template content was preserved." };
   } catch (e) { return fail(e); }
 }
-export async function processSalesJobsAction(maximum = 3) {
+export async function processSalesJobsAction(maximum = 3, id?: string) {
   try {
-    await operator("process", 40);
+    const actor = await operator("process", 40);
     if (!Number.isInteger(maximum) || maximum < 1 || maximum > 3) throw Error("Choose between one and three tasks per processing slice.");
-    const result = await runSalesJobs(maximum);
+    const founder = can(actor.role, "run_lead_engine", actor.permissions);
+    if (!founder || id) await outreach.accessibleLead(query, actor.id, uuid(id), true);
+    const result = await runSalesJobs(founder && !id ? maximum : 1, 20000, id, founder && !id ? undefined : "demo");
+    refresh();
     return { ok: true as const, ...result };
   } catch (e) { return fail(e); }
 }
 export async function retrySalesDemoAction(id: string) {
   try {
     const actor = await operator("retry", 20);
-    await query(`UPDATE sales_jobs SET status='pending',attempts=0,available_at=now(),error='',updated_at=now() WHERE prospect_id=$1 AND kind='demo' AND status='failed' AND ${store.activeOwner("$2")}`, [uuid(id), actor.id]);
+    await query(`UPDATE sales_jobs SET status='pending',attempts=0,available_at=now(),error='',updated_at=now() WHERE prospect_id=$1 AND kind='demo' AND status='failed' AND EXISTS(SELECT 1 FROM sales_leads s WHERE s.prospect_id=$1 AND ${editableLead("$2")})`, [uuid(id), actor.id]);
     refresh(); return { ok: true as const };
   } catch (e) { return fail(e); }
 }
 export async function renewSalesPreviewAction(id: string) {
   try {
     const actor = await operator("preview", 30);
-    const rows = await query(`UPDATE sales_demos d SET public_id=$3,expires_at=now()+interval '14 days' FROM sales_leads s JOIN prospects p ON p.id=s.prospect_id WHERE d.prospect_id=$1 AND s.prospect_id=d.prospect_id AND p.suppressed=false AND s.stage NOT IN('not_interested','converted') AND ${store.activeOwner("$2")} RETURNING d.public_id`, [uuid(id), actor.id, randomUUID()]);
+    const rows = await query(`WITH changed AS(UPDATE sales_leads s SET prepared_message='',content_version=content_version+1,version=version+1,updated_at=now() WHERE s.prospect_id=$1 AND ${editableLead("$2")} AND s.stage NOT IN('not_interested','converted') RETURNING s.prospect_id) UPDATE sales_demos d SET public_id=$3,expires_at=now()+interval '14 days' FROM changed s JOIN prospects p ON p.id=s.prospect_id WHERE d.prospect_id=s.prospect_id AND p.suppressed=false RETURNING d.public_id`, [uuid(id), actor.id, randomUUID()]);
     if (!rows[0]) throw Error("This demonstration is closed or unavailable.");
     refresh(); return { ok: true as const, url: origin() + "/sales-preview/" + rows[0].public_id };
   } catch (e) { return fail(e); }
 }
 export async function prepareSalesMessageAction(id: string, kind: MessageKind, useAi = true) {
   try {
-    const actor = await operator("message", 40), lead = await store.getLead(query, id);
+    const actor = await operator("message", 40), lead = await outreach.accessibleLead(query, actor.id, id, true);
     if (!lead) throw Error("Choose an available lead.");
     const original = salesMessage(lead, kind, origin());
     let text = original.text, mode = "template";
@@ -97,15 +103,16 @@ export async function prepareSalesMessageAction(id: string, kind: MessageKind, u
       await logUsage({ actor: actor.id, lead: lead.id, provider: "deepseek", operation: "message", outcome: candidate ? "accepted" : "template_fallback", ...(result.ok ? { model: result.model, inputTokens: result.usage.inputTokens, cached: result.usage.cachedInputTokens, output: result.usage.outputTokens, estimate: aiUsageCostKobo(result.usage) } : {}) });
       if (candidate && !["pricing", "payment", "demonstration", "onboarding"].includes(kind)) { text = candidate; mode = "ai_assisted"; }
     }
-    await store.addEvent(query, actor.id, lead.id, "MESSAGE_PREPARED", { kind, text, mode });
-    return { ok: true as const, text, mode, canContact: original.canContact };
+    await outreach.savePreparedMessage(query, actor.id, lead.id, lead.version, text, kind);
+    refresh();
+    return { ok: true as const, text, mode, canContact: false };
   } catch (e) { return fail(e); }
 }
-export async function recordSalesContactAction(id: string, kind: MessageKind, text: string) {
+export async function recordSalesContactAction(id: string, _kind: MessageKind, _text: string, attemptId?: string) {
   try {
-    const actor = await operator("contact"), lead = await store.getLead(query, id);
-    if (!lead || !(MESSAGE_KINDS as readonly string[]).includes(kind) || !permission(lead, kind)) throw Error("Contact is not permitted for this lead.");
-    await store.recordContact(query, actor.id, lead, kind, clean(text, "the recorded message", 4000, true, true));
+    const actor = await operator("contact");
+    if (!attemptId) throw Error("Contact is permitted only through the reviewed Founder queue reservation.");
+    await outreach.completeOutreach(query, actor.id, id, attemptId);
     refresh(); return { ok: true as const };
   } catch (e) { return fail(e); }
 }
@@ -126,14 +133,15 @@ export async function closeUnusedSalesOrderAction(id: string) {
     const actor = await operator("close-unused-order", 20);
     // Only an untouched quote can be closed. An initialized or ambiguous
     // provider checkout must be reconciled, never reset to allow a second charge.
-    const rows = await query(`WITH closed AS(UPDATE sales_orders SET status='void',updated_at=now() WHERE prospect_id=$1 AND status='issued' AND terms_accepted_at IS NULL AND paid_at IS NULL AND ${store.activeOwner("$2")} RETURNING prospect_id),logged AS(INSERT INTO sales_events(prospect_id,actor_id,kind) SELECT prospect_id,$2,'UNUSED_ORDER_CLOSED' FROM closed) SELECT prospect_id FROM closed`, [uuid(id), actor.id]);
+    const rows = await query(`WITH closed AS(UPDATE sales_orders SET status='void',updated_at=now() WHERE prospect_id=$1 AND status='issued' AND terms_accepted_at IS NULL AND paid_at IS NULL AND EXISTS(SELECT 1 FROM sales_leads s WHERE s.prospect_id=$1 AND ${assignedFounder("$2")}) RETURNING prospect_id),logged AS(INSERT INTO sales_events(prospect_id,actor_id,kind) SELECT prospect_id,$2,'UNUSED_ORDER_CLOSED' FROM closed) SELECT prospect_id FROM closed`, [uuid(id), actor.id]);
     if (!rows[0]) throw Error("This order has entered checkout or was already closed. Reconcile its original payment reference before issuing another charge.");
     refresh(); return { ok: true as const };
   } catch (e) { return fail(e); }
 }
 export async function reconcileSalesPaymentAction(id: string) {
   try {
-    await operator("reconcile", 20);
+    const actor = await operator("reconcile", 20);
+    if (!(await query(`SELECT s.prospect_id FROM sales_leads s WHERE s.prospect_id=$1 AND ${assignedFounder("$2")}`, [uuid(id), actor.id]))[0]) throw Error("This lead is not assigned to you in the Founder queue.");
     const lead = await store.getLead(query, id);
     if (!lead?.order_public_id) throw Error("Create an order first.");
     const order = await confirmOrder(lead.order_public_id);
@@ -143,6 +151,30 @@ export async function reconcileSalesPaymentAction(id: string) {
 }
 export async function saveSalesCampaignAction(data: Parameters<typeof saveCampaign>[1]) {
   try { const actor = await operator("campaign", 10); await saveCampaign(actor.id, data); refresh(); return { ok: true as const }; } catch (e) { return fail(e); }
+}
+export async function saveSalesPreparedMessageAction(id: string, version: number, text: string, kind: MessageKind, priority: string) {
+  try { const actor = await operator("save-message"); await outreach.savePreparedMessage(query, actor.id, id, version, text, kind, priority); refresh(); return { ok: true as const }; } catch (e) { return fail(e); }
+}
+export async function submitSalesReviewAction(id: string, version: number) {
+  try { const actor = await operator("submit-review"); await outreach.submitReview(query, actor.id, id, version); refresh(); return { ok: true as const }; } catch (e) { return fail(e); }
+}
+export async function reviewSalesOutreachAction(id: string, version: number, decision: "approve" | "return", founder: string, reason: string) {
+  try { const actor = await operator("review"); await outreach.reviewLead(query, actor.id, id, version, decision, founder, reason); refresh(); return { ok: true as const }; } catch (e) { return fail(e); }
+}
+export async function claimSalesOutreachAction(id: string, version: number) {
+  try { const actor = await operator("claim-outreach"); const attemptId = await outreach.claimOutreach(query, actor.id, id, version); refresh(); return { ok: true as const, attemptId }; } catch (e) { return fail(e); }
+}
+export async function openSalesOutreachToolAction(id: string, attemptId: string, channel: "copy" | "whatsapp" | "call") {
+  try { const actor = await operator("open-outreach"); const result = await outreach.openOutreachTool(query, actor.id, id, attemptId, channel); refresh(); return { ok: true as const, ...result }; } catch (e) { return fail(e); }
+}
+export async function finishSalesOutreachAction(id: string, attemptId: string, sent: boolean, reason: string) {
+  try { const actor = await operator("finish-outreach"); if (sent) await outreach.completeOutreach(query, actor.id, id, attemptId); else await outreach.releaseOutreach(query, actor.id, id, attemptId, reason); refresh(); return { ok: true as const }; } catch (e) { return fail(e); }
+}
+export async function updateSalesConversationAction(id: string, version: number, input: Parameters<typeof outreach.updateConversation>[4]) {
+  try { const actor = await operator("conversation"); await outreach.updateConversation(query, actor.id, id, version, input); refresh(); return { ok: true as const }; } catch (e) { return fail(e); }
+}
+export async function stopSalesContactAction(id: string, reason: string) {
+  try { const actor = await operator("edit"); await outreach.recordOptOut(query, actor.id, id, reason); refresh(); return { ok: true as const }; } catch (e) { return fail(e); }
 }
 export async function discoverSalesBusinessesAction(input: DiscoveryInput) {
   try {

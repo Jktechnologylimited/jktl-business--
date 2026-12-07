@@ -1,6 +1,9 @@
 import "server-only";
 import { getSql } from "@/lib/db/client";
 import { requireAdminCapability } from "@/lib/admin-session";
+import { can, normaliseRole } from "@/lib/admin-permissions";
+import { activePreparer, assignedFounder, visibleLead } from "./authority";
+import { accessibleLead } from "./outreach";
 import { authRateLimit } from "@/lib/security/auth-rate-limit";
 import { createDraft } from "@/lib/client-websites/store";
 import { addressSuggestions } from "@/lib/websites/model";
@@ -15,11 +18,21 @@ export const query = (text: string, params: unknown[] = []) => getSql().query(te
 export const origin = () => (process.env.NEXT_PUBLIC_APP_URL || "https://business.jktl.com.ng").replace(/\/$/, "");
 export const paymentsConfigured = () => isPaystackConfigured();
 export async function operator(action: string, cap = 60) {
-  const actor = await requireAdminCapability("run_lead_engine");
+  const prepare = ["import", "edit", "queue", "generate-demo", "process", "retry", "preview", "message", "save-message", "submit-review", "discovery", "place-reference"];
+  const actor = await requireAdminCapability(prepare.includes(action) ? "prepare_sales_leads" : action === "review" ? "review_sales_leads" : "run_lead_engine");
   await authRateLimit(actor.id, "sales-" + action, cap, 3600);
   return actor;
 }
 export async function dashboard(actor: string) {
+  const profile = (await query(`SELECT role,permission_overrides FROM admin_users WHERE id=$1 AND disabled_at IS NULL AND staff_revoked_at IS NULL`, [actor]))[0];
+  if (!profile || !can(normaliseRole(String(profile.role)), "view_sales_workspace", profile.permission_overrides as Record<string, boolean>)) throw Error("Sales access unavailable.");
+  if (profile.role !== "owner") {
+    const [totals, owners] = await Promise.all([
+      query(`SELECT count(*)::int total,count(*) FILTER(WHERE s.outreach_status='awaiting_review')::int awaiting_review,count(*) FILTER(WHERE s.outreach_status='ready')::int ready FROM sales_leads s WHERE ${visibleLead("$1")}`, [actor]),
+      profile.role === "executive_associate" ? query(`SELECT id,name FROM admin_users WHERE role='owner' AND disabled_at IS NULL AND staff_revoked_at IS NULL ORDER BY name,id`, []) : Promise.resolve([]),
+    ]);
+    return { campaign: { id: "", name: "Sales preparation", target_kobo: "0", starts_on: new Date().toISOString().slice(0,10), duration_days: 7 }, totals: totals[0], payments: {}, daily: [], jobs: [], owners, costs: [] };
+  }
   const campaign = await currentCampaign(query, actor);
   const startKey = new Date(campaign.starts_on as string).toISOString().slice(0,10);
   const startTime = new Date(startKey + "T00:00:00+01:00");
@@ -47,14 +60,18 @@ export async function dashboard(actor: string) {
   });
   return { campaign, totals: totals[0], payments: { ...payments[0], ...annual[0] }, daily, jobs, owners, costs };
 }
-export async function detail(id: string) {
-  const lead = await getLead(query, id);
-  if (!lead) throw Error("Choose an available lead.");
+export async function detail(id: string, actor: string) {
+  const lead = await accessibleLead(query, actor, id);
   const history = await query(`SELECT id,kind,detail,created_at FROM sales_events WHERE prospect_id=$1 ORDER BY created_at DESC,id DESC LIMIT 30`, [lead.id]);
-  return { lead, history };
+  const founder = (await query(`SELECT 1 FROM admin_users a WHERE a.id=$1 AND a.role='owner' AND a.disabled_at IS NULL AND a.staff_revoked_at IS NULL`, [actor])).length > 0;
+  if (!founder) {
+    Object.assign(lead, { owner_name: "", owner_email: "", ownership_evidence: "", ownership_verified_at: null, demo_approved_at: null, handover_draft_id: null, order_public_id: null, order_reference: null, order_plan_id: null, order_status: null, activation_state: null, amount_kobo: null, risk_note: null });
+  }
+  return { lead, history: founder ? history : history.filter(row => ["IMPORTED", "LEAD_UPDATED", "MESSAGE_PREPARED", "REVIEW_REQUESTED", "OUTREACH_APPROVED", "PREPARATION_REQUESTED", "DEMO_GENERATED", "CONTACT_RECORDED", "CONVERSATION_UPDATED"].includes(String(row.kind))) };
 }
 export async function approveOwner(actor: string, id: string, version: number, input: { name: string; email: string; evidence: string; approved: boolean }) {
   const lead = await getLead(query, id);
+  if (!(await query(`SELECT s.prospect_id FROM sales_leads s WHERE s.prospect_id=$1 AND ${assignedFounder("$2")} AND s.outreach_status IN('contacted','interested','payment_pending')`, [id, actor]))[0]) throw Error("Review and assign this lead in the Founder queue, then record outreach before handover.");
   if (!lead || lead.suppressed || lead.consent !== "granted" || !lead.contact_verified) throw Error("Confirm contact permission and verified business details first.");
   if (input.approved !== true) throw Error("Review and approve the demonstration's services, photographs and factual details before handover.");
   const name = clean(input.name, "the authorized owner's name", 120, true), ownerEmail = email(input.email, true), evidence = clean(input.evidence, "ownership confirmation", 1000, true, true);
@@ -68,7 +85,7 @@ export async function approveOwner(actor: string, id: string, version: number, i
   const doc = parseWebsiteDocument(demo.document);
   doc.demoContent = false;
   if (doc.beauty) doc.beauty.demoContent = false;
-  const rows = await query(`UPDATE sales_leads SET owner_name=$4,owner_email=$5,ownership_evidence=$6,ownership_verified_at=now(),demo_approved_at=now(),version=version+1,updated_at=now() WHERE prospect_id=$1 AND version=$3 AND handover_draft_id IS NULL AND ${activeOwner("$2")} RETURNING prospect_id`, [lead.id, actor, version, name, ownerEmail, evidence]);
+  const rows = await query(`UPDATE sales_leads SET owner_name=$4,owner_email=$5,ownership_evidence=$6,ownership_verified_at=now(),demo_approved_at=now(),version=version+1,updated_at=now() WHERE prospect_id=$1 AND version=$3 AND handover_draft_id IS NULL AND EXISTS(SELECT 1 FROM sales_leads s WHERE s.prospect_id=$1 AND ${assignedFounder("$2")} AND s.outreach_status IN('contacted','interested','payment_pending')) RETURNING prospect_id`, [lead.id, actor, version, name, ownerEmail, evidence]);
   if (!rows[0]) throw Error("This lead changed. Reload before approving it.");
   // A deterministic draft ID makes crash recovery/repeated approval idempotent.
   const draftId = await createDraft(query, actor, { businessName: lead.business_name, ownerName: name, email: ownerEmail, phone: lead.phone, businessType: templateBusinessType(lead.template_id), subdomain: addressSuggestions(lead.business_name)[0] || "client-" + lead.id.slice(0, 8), templateId: lead.template_id, businessEmail: lead.email, address: lead.address, city: lead.city, state: lead.state }, { id: lead.id, document: doc });
@@ -78,7 +95,7 @@ export async function approveOwner(actor: string, id: string, version: number, i
 }
 export async function publicDemo(token: string) {
   if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(token)) return null;
-  const row = (await query(`SELECT p.business_name,d.template_id,d.document FROM sales_demos d JOIN sales_leads s ON s.prospect_id=d.prospect_id JOIN prospects p ON p.id=d.prospect_id WHERE d.public_id=$1 AND d.expires_at>now() AND p.suppressed=false AND s.stage NOT IN('not_interested','converted') AND ${activeOwner("s.created_by")}`, [uuid(token)]))[0];
+  const row = (await query(`SELECT p.business_name,d.template_id,d.document FROM sales_demos d JOIN sales_leads s ON s.prospect_id=d.prospect_id JOIN prospects p ON p.id=d.prospect_id WHERE d.public_id=$1 AND d.expires_at>now() AND p.suppressed=false AND s.stage NOT IN('not_interested','converted') AND (${activePreparer("s.prepared_by")} OR ${activeOwner("s.assigned_to")})`, [uuid(token)]))[0];
   return row ? { name: String(row.business_name), templateId: String(row.template_id), document: parseWebsiteDocument(row.document) } : null;
 }
 export async function publicOrder(token: string) {

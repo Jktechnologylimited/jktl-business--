@@ -1,7 +1,6 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Sparkles } from "lucide-react";
 import { OPEN_SUPPORT_ASSISTANT } from "./support-navigation";
 import { useBusinessStore } from "@/lib/store";
 import {
@@ -103,7 +102,7 @@ export function SupportDock() {
       {Chat && <Chat open={open} mode={mode} onClose={close} />}
       {open && loading && <p role="status" className="rounded-xl border border-border bg-paper p-4 text-sm">Opening JKTL AI…</p>}
       {open && loadError && <div role="alert" className="w-80 max-w-full rounded-xl border border-border bg-paper p-4 text-sm text-ink"><p>JKTL AI couldn’t load. Check your connection or use the existing help options.</p><div className="mt-3 flex flex-wrap gap-3 text-xs"><button type="button" onClick={()=>void loadChat()} className="text-blue-600 underline">Retry loading chat</button><Link href="/help" className="text-blue-600 underline">Knowledge base</Link><Link href="/business/help" className="text-blue-600 underline">Help &amp; support</Link><a href="https://wa.me/2347036580994" target="_blank" rel="noopener noreferrer" className="text-blue-600 underline">WhatsApp</a></div></div>}
-      <button ref={trigger} type="button" aria-expanded={open} aria-haspopup="dialog" onClick={() => { if (open) close(); else { returnFocus.current = trigger.current; setOpen(true); void loadChat(); } }} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border-strong bg-[#060e2a] px-4 py-3 text-sm font-semibold text-white shadow-lg"><Sparkles size={18} className="text-[#c9a84c]" aria-hidden="true" />Ask AI</button>
+      <button ref={trigger} type="button" aria-expanded={open} aria-haspopup="dialog" onClick={() => { if (open) close(); else { returnFocus.current = trigger.current; setOpen(true); void loadChat(); } }} className="inline-flex min-h-11 items-center justify-center rounded-full border border-border-strong bg-[#060e2a] px-5 py-3 text-sm font-semibold text-white shadow-lg">Ask AI</button>
     </aside>
   );
 }

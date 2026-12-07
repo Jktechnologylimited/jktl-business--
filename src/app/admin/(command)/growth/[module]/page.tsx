@@ -28,7 +28,7 @@ export default async function Page({
   if (module === "content") return <GrowthContent />;
   if (module === "leads") {
     const leads = await query(
-      "SELECT id,business_name,email,phone,city,status,assigned_staff_id FROM prospects WHERE assigned_staff_id=$1 OR $2 ORDER BY created_at DESC LIMIT 100",
+      "SELECT id,business_name,email,phone,city,status,assigned_staff_id FROM prospects WHERE (assigned_staff_id=$1 OR $2) AND COALESCE(raw->>'jktl_sales_engine','')<>'true' ORDER BY created_at DESC LIMIT 100",
       [a.id, a.role === "owner"],
     );
     const staff =
@@ -39,10 +39,9 @@ export default async function Page({
         : [];
     return (
       <div className="space-y-5 text-ink">
-        <h2 className="text-2xl font-semibold">Assigned acquisition leads</h2>
+        <h2 className="text-2xl font-semibold">Assigned acquisition leads</h2><Link href="/admin/prospects" prefetch={false} className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 py-2 text-on-primary">Prepare leads in Sales Engine</Link>
         <p>
-          Only assigned contacts are available to team. Outreach notes record
-          work; they do not send messages or manufacture paid conversions.
+          Use Sales Engine for website demonstrations, draft messages and Founder review. These earlier assigned leads remain available for qualification. The Founder handles external outreach.
         </p>
         <ActionForm
           action={createGrowthLeadAction}
@@ -84,13 +83,13 @@ export default async function Page({
             <ActionForm action={updateGrowthLeadAction} className="space-y-3">
               <input type="hidden" name="id" value={String(l.id)} />
               <label>
-                Outreach status
+                Qualification status
                 <select
                   name="status"
                   className={input}
                   defaultValue={String(l.status)}
                 >
-                  {["new", "qualified", "contacted", "replied", "rejected"].map(
+                  {(a.role === "owner" ? ["new", "qualified", "contacted", "replied", "rejected"] : ["new", "qualified", "rejected"]).map(
                     (s) => (
                       <option key={s}>{s}</option>
                     ),
@@ -107,7 +106,7 @@ export default async function Page({
                 />
               </label>
               <button className="rounded border border-border p-3">
-                Record outreach
+                Save qualification
               </button>
             </ActionForm>
             {a.role === "owner" && (

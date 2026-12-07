@@ -4,7 +4,6 @@ import Link from "next/link";
 import {
   CheckCircle2,
   Circle,
-  ArrowUpRight,
   Copy,
   ExternalLink,
 } from "lucide-react";
@@ -123,9 +122,9 @@ export function ActivationChecklist() {
         </div>
         <Link
           href="/business/plans"
-          className="inline-flex items-center gap-2 rounded-full bg-[#c9a84c] px-5 py-3 text-sm font-semibold text-[#060e2a] shadow-md"
+          className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#c9a84c] px-5 py-3 text-sm font-semibold text-[#060e2a] shadow-md"
         >
-          Upgrade <ArrowUpRight size={16} />
+          Upgrade
         </Link>
       </div>
       {!next ? (

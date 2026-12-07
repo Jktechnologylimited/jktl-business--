@@ -1,9 +1,10 @@
 import "server-only";
+import { activePreparer } from "./authority";
 import { randomUUID } from "node:crypto";
 import { chatComplete, isDeepSeekConfigured } from "@/lib/deepseek";
 import { aiUsageCostKobo } from "@/lib/ai/pricing";
 import { sendInvitationForOwner } from "@/lib/client-websites/service";
-import { getLead, reserveAiCall, addEvent } from "./store";
+import { getLead, reserveAiCall, addEvent, activeOwner } from "./store";
 import { buildDemo } from "./model";
 import { query, activateSalesHandover, logUsage } from "./service";
 import { applyAssistedCopy, contentPrompt } from "./content";
@@ -13,7 +14,7 @@ export async function runSalesJobs(maximum = 3, budgetMs = 20000, onlyProspect?:
   let done = 0, failed = 0;
   for (let index = 0; index < Math.min(3, Math.max(1, maximum)) && Date.now() < end - 1500; index++) {
     const lease = randomUUID();
-    const job = (await query(`WITH target AS(SELECT j.id FROM sales_jobs j JOIN sales_leads s ON s.prospect_id=j.prospect_id JOIN prospects p ON p.id=s.prospect_id JOIN admin_users a ON a.id=s.created_by LEFT JOIN client_website_drafts d ON d.id=s.handover_draft_id WHERE ((j.status='pending' AND j.available_at<=now()) OR (j.status='running' AND j.lease_until<now())) AND j.attempts<3 AND p.suppressed=false AND s.stage<>'not_interested' AND a.role='owner' AND a.disabled_at IS NULL AND a.staff_revoked_at IS NULL
+    const job = (await query(`WITH target AS(SELECT j.id FROM sales_jobs j JOIN sales_leads s ON s.prospect_id=j.prospect_id JOIN prospects p ON p.id=s.prospect_id JOIN admin_users a ON a.id=s.created_by LEFT JOIN client_website_drafts d ON d.id=s.handover_draft_id WHERE ((j.status='pending' AND j.available_at<=now()) OR (j.status='running' AND j.lease_until<now())) AND j.attempts<3 AND p.suppressed=false AND s.stage<>'not_interested' AND ((j.kind='demo' AND s.outreach_status='preparing' AND ${activePreparer('s.prepared_by')}) OR (j.kind<>'demo' AND ${activeOwner('d.created_by')}))
       AND ($2::uuid IS NULL OR j.prospect_id=$2) AND ($3::text IS NULL OR j.kind=$3) AND ((j.kind='demo' AND s.handover_draft_id IS NULL) OR (j.kind='invite' AND d.state IN('DRAFT','INVITED') AND EXISTS(SELECT 1 FROM sales_orders o WHERE o.prospect_id=s.prospect_id AND o.status='paid' AND o.risk_hold=false)) OR (j.kind='activate' AND d.state='CLAIMED'))
       ORDER BY CASE j.kind WHEN 'activate' THEN 0 WHEN 'invite' THEN 1 ELSE 2 END,j.available_at,j.id FOR UPDATE OF j SKIP LOCKED LIMIT 1)
       UPDATE sales_jobs j SET status='running',lease_id=$1,lease_until=now()+interval '2 minutes',attempts=attempts+1,updated_at=now() WHERE id IN(SELECT id FROM target) RETURNING j.*`, [lease, onlyProspect || null, onlyKind || null]))[0];
@@ -33,8 +34,8 @@ export async function runSalesJobs(maximum = 3, budgetMs = 20000, onlyProspect?:
         }
         // Claim the lead version before publishing copy. Concurrent owner
         // approval or contact edits must not accept an older generation result.
-        const rows = await query(`WITH changed AS(UPDATE sales_leads s SET stage=CASE WHEN stage IN('new','qualified') THEN 'demo_generated' ELSE stage END,version=version+1,updated_at=now()
-          WHERE prospect_id=$1 AND version=$7 AND handover_draft_id IS NULL AND stage NOT IN('not_interested','converted')
+        const rows = await query(`WITH changed AS(UPDATE sales_leads s SET content_version=content_version+1,reviewed_at=NULL,reviewed_by=NULL,reviewed_content_version=NULL,stage=CASE WHEN stage IN('new','qualified') THEN 'demo_generated' ELSE stage END,version=version+1,updated_at=now()
+          WHERE prospect_id=$1 AND version=$7 AND handover_draft_id IS NULL AND outreach_status='preparing' AND ${activePreparer('s.prepared_by')} AND stage NOT IN('not_interested','converted')
           AND NOT EXISTS(SELECT 1 FROM prospects p WHERE p.id=$1 AND p.suppressed)
           AND EXISTS(SELECT 1 FROM sales_jobs j WHERE j.id=$5 AND j.lease_id=$6 AND j.status='running' AND j.lease_until>now())
           RETURNING prospect_id),

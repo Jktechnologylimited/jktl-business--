@@ -50,7 +50,7 @@ export async function configureEditorialMemberAction(f: FormData) {
     ]),
   );
   const rows = await getSql().query(
-    `WITH changed AS(UPDATE admin_users SET role=$2,permission_overrides=$3::jsonb WHERE id=$1 AND role IN('writer','editor') RETURNING id),ended AS(DELETE FROM admin_sessions WHERE admin_user_id IN(SELECT id FROM changed)) INSERT INTO distribution_audit(actor_id,event,detail) SELECT $4,'EDITORIAL_PERMISSIONS_CHANGED',jsonb_build_object('member',id,'role',$2::text,'permissions',$3::jsonb) FROM changed RETURNING id`,
+    `WITH changed AS(UPDATE admin_users SET role=$2,permission_overrides=COALESCE(permission_overrides,'{}'::jsonb)||$3::jsonb WHERE id=$1 AND role IN('writer','editor') RETURNING id),ended AS(DELETE FROM admin_sessions WHERE admin_user_id IN(SELECT id FROM changed)) INSERT INTO distribution_audit(actor_id,event,detail) SELECT $4,'EDITORIAL_PERMISSIONS_CHANGED',jsonb_build_object('member',id,'role',$2::text,'permissions',$3::jsonb) FROM changed RETURNING id`,
     [id, role, JSON.stringify(permissions), a.id],
   );
   if (!rows.length) throw Error("Choose an editorial team member.");
