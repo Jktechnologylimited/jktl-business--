@@ -1,0 +1,31 @@
+-- Company-prepared template sites stay separate from customer accounts until accepted.
+CREATE TABLE IF NOT EXISTS client_website_drafts (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+ created_by uuid REFERENCES admin_users(id) ON DELETE SET NULL,
+ business_name text NOT NULL CHECK(length(business_name) BETWEEN 1 AND 160),
+ owner_name text NOT NULL CHECK(length(owner_name) BETWEEN 1 AND 120),
+ owner_email text NOT NULL CHECK(length(owner_email) BETWEEN 3 AND 254),
+ phone text NOT NULL DEFAULT '',
+ business_type text NOT NULL DEFAULT 'general',
+ preferred_subdomain text NOT NULL,
+ template_id text NOT NULL,
+ document jsonb NOT NULL,
+ revision integer NOT NULL DEFAULT 0 CHECK(revision>=0),
+ state text NOT NULL DEFAULT 'DRAFT' CHECK(state IN('DRAFT','INVITED','CLAIMED')),
+ preview_hash text UNIQUE CHECK(preview_hash IS NULL OR preview_hash ~ '^[a-f0-9]{64}$'),
+ preview_expires_at timestamptz,
+ invite_hash text UNIQUE CHECK(invite_hash IS NULL OR invite_hash ~ '^[a-f0-9]{64}$'),
+ invite_expires_at timestamptz,
+ invite_delivery text NOT NULL DEFAULT 'NOT_SENT' CHECK(invite_delivery IN('NOT_SENT','SENDING','ACCEPTED','FAILED','UNKNOWN')),
+ invited_at timestamptz,
+ claimed_at timestamptz,
+ claimed_by uuid REFERENCES users(id) ON DELETE SET NULL,
+ organization_id uuid REFERENCES organizations(id) ON DELETE SET NULL,
+ site_id uuid REFERENCES business_websites(id) ON DELETE SET NULL,
+ created_at timestamptz NOT NULL DEFAULT now(),
+ updated_at timestamptz NOT NULL DEFAULT now(),
+ CHECK((state='CLAIMED')=(claimed_at IS NOT NULL)),
+ CHECK((preview_hash IS NULL)=(preview_expires_at IS NULL)),
+ CHECK((invite_hash IS NULL)=(invite_expires_at IS NULL))
+);
+CREATE INDEX IF NOT EXISTS client_website_drafts_owner ON client_website_drafts(created_by,updated_at DESC,id);

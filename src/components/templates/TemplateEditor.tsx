@@ -10,6 +10,7 @@ import {
   templateDraft,
   parseWebsiteDocument,
   templateLoginPath,
+  personalizeWebsiteDocument,
   type WebsiteDocument,
 } from "@/lib/website-templates";
 import {
@@ -24,6 +25,7 @@ import { saveWebsiteTemplateAction } from "@/lib/actions/website-template-action
 import type { BusinessProfile } from "@/lib/types";
 import { BeautyFields } from "./BeautyFields";
 import { TemplateCanvas } from "./TemplateCanvas";
+import { WebsiteContactFields } from "./WebsiteContactFields";
 export function TemplateEditor({
   initialProfile,
   selectedId,
@@ -79,7 +81,7 @@ export function TemplateEditor({
     key: K,
     value: WebsiteDocument[K],
   ) => {
-    setContent((current) => ({ ...current, [key]: value }));
+    setContent((current) => key === "brandName" ? personalizeWebsiteDocument(current, { brandName: String(value) }) : ({ ...current, [key]: value }));
     setMessage("");
   };
   if (mode === "live" && !initialProfile)
@@ -757,10 +759,10 @@ export function TemplateEditor({
             <div className="mt-5 space-y-4">
               {text("contactTitle", "Contact heading", false, 240)}
               {text("contactText", "Contact introduction", true, 2000)}
+              {!content.beauty && <WebsiteContactFields value={content} onChange={setContent} />}
               <p className="text-xs text-ink-muted">
                 <T>
-                  Email, phone and address come from your existing business
-                  profile.
+                  Blank website contact fields use your existing business profile.
                 </T>{" "}
                 <Link
                   href="/business/settings"

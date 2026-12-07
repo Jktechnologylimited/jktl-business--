@@ -8,7 +8,7 @@ import * as catalog from '../src/lib/website-templates.ts';
 const css={__esModule:true,default:new Proxy({},{get:(_,key)=>String(key)})};
 const beauty=load('src/components/templates/BeautyWebsite.tsx',{'@/lib/website-templates':catalog,'./BeautyWebsite.module.css':css});
 const {MedicalWebsite}=load('src/components/templates/MedicalWebsite.tsx',{'@/lib/website-templates':catalog,'./BeautyWebsite':beauty,'./MedicalWebsite.module.css':css});
-for (const id of ['nacre-aesthetics','lumivie-skin','luneform-aesthetics']) test(id+' is editable, multi-page and mirrors Main without exposing sample contact data',()=>{
+for (const id of ['nacre-aesthetics','lumivie-skin','luneform-aesthetics','aurelia-med-spa','verve-aesthetics','soma-skin-wellness']) test(id+' is editable, multi-page and mirrors Main without exposing sample contact data',()=>{
  const template=catalog.getWebsiteTemplate(id),doc=catalog.templateDraft(template.id,'Our Clinic');
  assert.equal(template.kind,'website');assert.equal(doc.design,'medical');assert.deepEqual(catalog.parseWebsiteDocument(doc),doc);
  assert.deepEqual(doc.reviews,[]);assert.deepEqual(doc.beauty.stylists,[]);assert.equal(doc.beauty.contact.email,'');

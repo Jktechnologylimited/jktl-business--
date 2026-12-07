@@ -424,6 +424,12 @@ export async function runDailySweep(budgetMs = DEFAULT_BUDGET_MS): Promise<Daily
 
   await step("chatbot-maintenance", async()=>{const {maintainChatbots}=await import("@/lib/chatbot/notifications");return JSON.stringify(await maintainChatbots());});
 
+  await step("sales-queue", async () => {
+    const { runSalesJobs } = await import("@/lib/sales/jobs");
+    const result = await runSalesJobs(3, Math.max(0, Math.min(20000, remaining() - 2000)));
+    return `${result.done} sales tasks completed; ${result.failed} need retry or review`;
+  });
+
   await step("site-build", async () => {
     const job = await getRunningSiteBuildJob();
     if (!job) return "no job in progress";

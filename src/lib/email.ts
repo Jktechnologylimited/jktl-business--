@@ -1078,6 +1078,26 @@ export async function sendRoleInvitationEmail(p: {
   );
 }
 
+/** A one-time website handover uses the existing branded provider and Reply-To. */
+export async function sendClientWebsiteInvitationEmail(p: {
+  to: string;
+  name: string;
+  businessName: string;
+  url: string;
+  expiresAt: string;
+  key: string;
+}) {
+  const expiry = invitationExpiry(p.expiresAt);
+  return send(
+    p.to,
+    `Your ${p.businessName} website is ready to manage`,
+    `<p>Hello ${escapeHtml(p.name)},</p><p>JKTL has prepared a website for <strong>${escapeHtml(p.businessName)}</strong>.</p><p>Use your existing JKTL Business account, or choose your own password to create your account. Your website will open in the editor so you can review it and publish when you are ready. An existing account keeps its current password and websites.</p>${mailAction("Accept my website", p.url)}<p>${escapeHtml(expiry)}</p><p>This invitation does not create a paid subscription or charge. JKTL will never ask you to share your password.</p>`,
+    `Hello ${p.name},\nYour ${p.businessName} website is ready.\nAccept your website: ${p.url}\nUse your existing JKTL Business account or choose your own password. Review and publish it from the website editor. Existing passwords and sites are preserved.\n${expiry}\nNo payment or subscription is started by accepting this invitation.`,
+    { category: "invitation", replyCategory: "administration" },
+    p.key,
+  );
+}
+
 /** Public website requests reuse the shared sender; no visitor-controlled recipient. */
 export async function sendWebsiteRequestEmail(p: {
   to: string;

@@ -58,6 +58,7 @@ export type AdminCapability =
   | "manage_chatbots"
   | "manage_features"
   | "manage_custom"
+  | "manage_client_websites"
   | "fulfill_domains"
   | "manage_domains"
   | "manage_content"
@@ -317,6 +318,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
     label: "Custom Projects",
     capability: "manage_custom",
   },
+  { href: "/admin/client-websites", label: "Client websites", capability: "manage_client_websites" },
   {
     href: "/admin/domains",
     label: "Domain orders",
@@ -340,7 +342,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { href: "/admin", label: "Businesses", capability: "view_businesses" },
   {
     href: "/admin/prospects",
-    label: "Lead engine",
+    label: "Sales Engine",
     capability: "run_lead_engine",
   },
   {

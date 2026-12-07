@@ -21,7 +21,7 @@ export function FeatureBadgeProvider({ children }: { children: ReactNode }) {
   const [appearance, setAppearance] = useState<PublicAppearance>(EMPTY_APPEARANCE);
   const pathname = usePathname();
   const badgesNeeded =
-    !/^\/(?:template-canvas|chatbots|sites)(?:\/|$)/.test(pathname || "") &&
+    !/^\/(?:template-canvas|chatbots|sites|website-preview|website-invitation|sales-preview|sales-checkout)(?:\/|$)/.test(pathname || "") &&
     !/^\/templates\/[^/]+/.test(pathname || "");
   useEffect(() => {
     if (!badgesNeeded) return;

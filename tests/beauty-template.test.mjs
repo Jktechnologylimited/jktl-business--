@@ -70,7 +70,7 @@ const { TemplateWebsite } = load(
 );
 const draft = () => catalogue.templateDraft("hair-salon", "Studio Example");
 test("one versioned salon entry gains ten real pages; saved v1 salons keep their old document and renderer", () => {
-  assert.equal(catalogue.websiteTemplates.length, 224);
+  assert.equal(catalogue.websiteTemplates.length, 227);
   const doc = draft();
   assert.equal(doc.beauty.version, 2);
   assert.deepEqual(catalogue.parseWebsiteDocument(doc), doc);
@@ -122,7 +122,7 @@ test("CMS additions round-trip and invalid content/URLs/duplicate service paths 
   doc.beauty.contact.email = "salon@example.test";
   doc.beauty.contact.address = "Owner-provided address";
   doc.offerings[0].price = "₦30,000";
-  doc.beauty.stylists[0].name = "Owner-provided stylist";
+  doc.beauty.stylists = [{ name: "Owner-provided stylist", role: "Stylist", bio: "Our actual stylist.", image: doc.beauty.aboutImage }];
   assert.deepEqual(catalogue.parseWebsiteDocument(doc), doc);
   for (const mutate of [
     (d) => (d.beauty.version = 3),

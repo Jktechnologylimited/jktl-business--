@@ -63,6 +63,8 @@ if (!url) {
       "079_team_payment_details.sql",
       "080_renewal_communication_details.sql",
       "081_seasonal_appearance.sql",
+      "082_client_website_drafts.sql",
+      "083_sales_engine.sql",
     ].map((name) =>
       readFile(new URL(`../migrations/${name}`, import.meta.url), "utf8"),
     ),

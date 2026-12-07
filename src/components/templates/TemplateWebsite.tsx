@@ -652,26 +652,29 @@ export function TemplateWebsite(
     ) => Promise<{ ok: boolean; error?: string }>;
   },
 ) {
-  if (props.document.design === "coffee") return <CoffeeWebsite {...props} />;
+  const contact = { ...props.contact, ...props.document.contactDetails };
+  const document = props.document.logoUrl || !contact.logoUrl ? props.document : { ...props.document, logoUrl: contact.logoUrl };
+  const viewProps = { ...props, document, contact };
+  if (document.design === "coffee") return <CoffeeWebsite {...viewProps} />;
   if (templatePageKind(props.template) === "landing")
-    return <LegacyTemplateWebsite {...props} />;
-  if (props.document.design === "medical") return <MedicalWebsite {...props} />;
-  if (props.document.design === "jewellery")
-    return <JewelleryWebsite {...props} />;
-  if (props.document.design === "dressmaker")
-    return <DressmakerWebsite {...props} />;
-  if (props.document.design === "legal") return <LegalWebsite {...props} />;
-  if (props.document.design === "cosmetics")
-    return <CosmeticsWebsite {...props} />;
+    return <LegacyTemplateWebsite {...viewProps} />;
+  if (document.design === "medical") return <MedicalWebsite {...viewProps} />;
+  if (document.design === "jewellery")
+    return <JewelleryWebsite {...viewProps} />;
+  if (document.design === "dressmaker")
+    return <DressmakerWebsite {...viewProps} />;
+  if (document.design === "legal") return <LegalWebsite {...viewProps} />;
+  if (document.design === "cosmetics")
+    return <CosmeticsWebsite {...viewProps} />;
   if (
     props.document.beauty?.design === "bridal" ||
     props.document.beauty?.design === "nail" ||
     props.document.beauty?.design === "extensions" ||
     props.document.beauty?.design === "tress"
   )
-    return <OccasionWebsite {...props} />;
+    return <OccasionWebsite {...viewProps} />;
   if (props.document.beauty?.design === "tattoo")
-    return <TattooWebsite {...props} />;
-  if (props.document.beauty?.version === 2) return <BeautyWebsite {...props} />;
-  return <LegacyTemplateWebsite {...props} />;
+    return <TattooWebsite {...viewProps} />;
+  if (props.document.beauty?.version === 2) return <BeautyWebsite {...viewProps} />;
+  return <LegacyTemplateWebsite {...viewProps} />;
 }

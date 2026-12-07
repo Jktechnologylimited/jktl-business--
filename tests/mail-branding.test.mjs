@@ -376,6 +376,7 @@ test("real schema, admin configuration, opt-out, product ownership, event queues
       if (originalEmailKey === undefined) delete process.env.RESEND_API_KEY;
       else process.env.RESEND_API_KEY = originalEmailKey;
     }
+    await query("INSERT INTO email_branding(id,settings) VALUES(true,$1::jsonb) ON CONFLICT(id) DO UPDATE SET settings=email_branding.settings||EXCLUDED.settings", [JSON.stringify({defaultReplyTo:"info@jktl.com.ng",verifiedReplyTo:["info@jktl.com.ng"]})]);
     let delivered = [];
     class Resend {
       constructor() {}
@@ -429,6 +430,24 @@ test("real schema, admin configuration, opt-out, product ownership, event queues
       assert.match(renewal.html,/Services covered:<br>Domain and hosting<br>Business email/);
       assert.match(renewal.html,/Review renewal/);assert.match(renewal.text,/https:\/\/business.jktl.com.ng\/business\/renewals/);
       assert.equal(delivered[2].options.idempotencyKey,"mock-renewal-only");
+      await email.sendClientWebsiteInvitationEmail({
+        to: "client@example.test",
+        name: "<img src=x>",
+        businessName: "Client & Company",
+        url: "https://business.jktl.com.ng/website-invitation?token=" + "a".repeat(64),
+        expiresAt: "2026-12-08T13:00:00.000Z",
+        key: "mock-website-handover-only",
+      });
+      const invitation = delivered[3].payload;
+      assert.match(invitation.html, /JKTL logo/);
+      assert.match(invitation.html, /&lt;img src=x&gt;/);
+      assert.match(invitation.html, /Client &amp; Company/);
+      assert.match(invitation.html, /Accept my website/);
+      assert.match(invitation.html, /8 December 2026 at 2:00 PM \(WAT\)/);
+      assert.match(invitation.text, /website-invitation\?token=a{64}/);
+      assert.doesNotMatch(invitation.html, /<img src=x>/);
+      assert.equal(delivered[3].options.idempotencyKey, "mock-website-handover-only");
+      assert.equal(invitation.replyTo, "info@jktl.com.ng");
     } finally {
       if (old === undefined) delete process.env.RESEND_API_KEY;
       else process.env.RESEND_API_KEY = old;

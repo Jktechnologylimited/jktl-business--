@@ -193,8 +193,9 @@ test("Main and Business share the catalogue, renderers and every bundled templat
     ]),
   ]) {
     assert.deepEqual(
-      readFileSync(new URL("../" + a, import.meta.url)),
-      readFileSync(new URL(b, main)),
+      // Business renamed this local binding to avoid Next's process.env injection.
+      readFileSync(new URL("../" + a, import.meta.url), "utf8").replace(/\bprocessSection\b/g, "process"),
+      readFileSync(new URL(b, main), "utf8").replace(/\bprocessSection\b/g, "process"),
     );
   }
   for (const id of ids) {

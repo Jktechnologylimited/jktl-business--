@@ -71,3 +71,98 @@
 .journeyControls button[aria-pressed="true"]{background:#f6e4d1;color:#30241e;border-color:#f6e4d1}
 @media(max-width:900px){.forestJourney ol{grid-template-columns:repeat(2,minmax(0,1fr))}.journey{padding:60px 6%;gap:30px;min-height:620px}.journeyBody{width:65%}.journeyControls{min-width:130px}.site[data-medical-variant="forest"] .hero>div:first-child{padding:40px 10%}.site[data-medical-variant="forest"] .heroImage{min-height:560px}}
 @media(max-width:640px){.site[data-medical-variant="forest"] .hero{display:grid}.site[data-medical-variant="forest"] .hero>div:first-child{padding:45px 7%}.site[data-medical-variant="forest"] .hero h1{font-size:44px}.site[data-medical-variant="forest"] .heroImage{min-height:380px}.forestJourney{padding:50px 6%}.forestJourney ol{grid-template-columns:1fr;gap:30px}.forestJourney img{height:300px}.provider{grid-template-columns:1fr;padding:50px 6%}.provider>.eyebrow{grid-column:auto}.provider img{height:320px}.site[data-medical-variant="forest"] .cards article{border-right:0;border-bottom:1px solid #203c2c40}.site[data-medical-variant="cinematic"] :is(.hero,.journey,.request,.footer){margin:10px;border-radius:16px}.site[data-medical-variant="cinematic"] .hero{min-height:670px;padding:55px 7% 40px}.site[data-medical-variant="cinematic"] .hero h1{font-size:49px}.site[data-medical-variant="cinematic"] .heroImage:after{background:linear-gradient(90deg,#29170fce,#29170f77)}.site[data-medical-variant="cinematic"] .values{margin:0 10px}.journey{display:flex;flex-direction:column;align-items:stretch;padding:50px 7%;gap:25px;min-height:720px}.journeyBody{width:100%}.journeyControls{display:grid;grid-template-columns:1fr 1fr;margin:0;gap:10px}.journeyControls button{gap:10px}.journeyAnswer{font-size:18px}.site[data-medical-variant="cinematic"] .footer .brand{white-space:normal}}
+
+/* Aurelia: champagne editorial, generous type and sculpted portrait framing. */
+.site[data-medical-variant="aurelia"] .header{padding-block:22px}
+.site[data-medical-variant="aurelia"] .hero{grid-template-columns:1.15fr .85fr;gap:6%;padding-top:72px;padding-bottom:72px}
+.site[data-medical-variant="aurelia"] .hero h1{font-size:clamp(52px,6.1vw,88px);max-width:680px}
+.site[data-medical-variant="aurelia"] .heroImage{min-height:610px;border-radius:48% 48% 0 0;outline:1px solid #b5a187;outline-offset:12px;margin:14px}
+.site[data-medical-variant="aurelia"] .heroImage img{object-position:center 40%}
+.site[data-medical-variant="aurelia"] .values{background:#f0e7d8;border-block:1px solid #b5a18755;padding-block:40px}
+.site[data-medical-variant="aurelia"] .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:38px}
+.site[data-medical-variant="aurelia"] .cards article{border:0;border-bottom:1px solid #b5a18777;border-radius:0}
+.site[data-medical-variant="aurelia"] .cards article>div{padding:26px 0}
+.site[data-medical-variant="aurelia"] .cards img{height:360px;border-radius:160px 160px 0 0;object-position:center 35%}
+.site[data-medical-variant="aurelia"] .cards h3{font-family:Georgia,serif;font-size:30px;letter-spacing:-.035em}
+.site[data-medical-variant="aurelia"] .roundImage{border-radius:48% 48% 0 0}
+.site[data-medical-variant="aurelia"] .request{background:#eee3d2}
+.site[data-medical-variant="aurelia"] .footer{background:#302821}
+
+/* Verve: navy clinical grid, image-first hero and clear consultation steps. */
+.site[data-medical-variant="verve"] :is(h1,h2,.brand){font-family:var(--font-plus-jakarta-sans,Arial),Arial,sans-serif;letter-spacing:-.055em;line-height:1.12}
+.site[data-medical-variant="verve"] .brand{font-size:25px}
+.site[data-medical-variant="verve"] .hero{max-width:none;gap:0;padding:0;background:#112d40;color:#f5f9fa;align-items:stretch}
+.site[data-medical-variant="verve"] .hero>div:first-child{order:2;padding:65px 10%;align-self:center}
+.site[data-medical-variant="verve"] .hero h1{font-size:clamp(43px,4.6vw,68px)}
+.site[data-medical-variant="verve"] .heroImage{order:1;border-radius:0;min-height:670px}
+.site[data-medical-variant="verve"] .heroImage img{object-position:center 25%}
+.site[data-medical-variant="verve"] .intro{color:#d7e5ea}
+.site[data-medical-variant="verve"] .heroNotes{border-color:#ffffff44;flex-wrap:wrap;gap:10px 20px}
+.site[data-medical-variant="verve"] .heroNotes p{margin:0}
+.site[data-medical-variant="verve"] .hero .button{background:#e4f0f2;color:#112d40!important;border-color:#e4f0f2}
+.site[data-medical-variant="verve"] .hero .secondary{border-color:#b9cfd8}
+.site[data-medical-variant="verve"] :is(.button,.secondary,.cards article,.roundImage,.form,.consultation){border-radius:3px}
+.site[data-medical-variant="verve"] .values{background:#e5eef1;border-bottom:1px solid #173b5433}
+.site[data-medical-variant="verve"] .values p{color:#3d5a68}
+.site[data-medical-variant="verve"] .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.site[data-medical-variant="verve"] .cards article{display:grid;grid-template-columns:.75fr 1fr;border-color:#173b5433;background:#fff}
+.site[data-medical-variant="verve"] .cards img{height:100%;min-height:320px}
+.site[data-medical-variant="verve"] .cards p{color:#3d5a68}
+.site[data-medical-variant="verve"] .request{background:#e5eef1}
+.site[data-medical-variant="verve"] .form{background:#fff}
+.site[data-medical-variant="verve"] .footer{background:#112d40}
+.site[data-medical-variant="verve"] .footer>p{color:#d7e5ea}
+
+/* Soma: centered sage composition and an interactive, unhurried care journey. */
+.site[data-medical-variant="soma"] .header{border-bottom:1px solid #49614933}
+.site[data-medical-variant="soma"] .hero{display:block;text-align:center;max-width:1380px;padding-top:60px}
+.site[data-medical-variant="soma"] .hero>div:first-child{max-width:860px;margin:auto}
+.site[data-medical-variant="soma"] .hero h1{font-size:clamp(54px,6.4vw,88px)}
+.site[data-medical-variant="soma"] .intro{margin-inline:auto;color:#4f604f;max-width:590px}
+.site[data-medical-variant="soma"] .actions,.site[data-medical-variant="soma"] .heroNotes{justify-content:center}
+.site[data-medical-variant="soma"] .heroNotes{margin-top:28px;border:0;padding-top:0}
+.site[data-medical-variant="soma"] .heroImage{min-height:460px;margin-top:35px;border-radius:180px 180px 22px 22px}
+.site[data-medical-variant="soma"] .heroImage img{object-position:center 43%}
+.site[data-medical-variant="soma"] .values{background:#e6e9d9;border-radius:28px;margin:0 4%}
+.site[data-medical-variant="soma"] .values p{color:#4f604f}
+.site[data-medical-variant="soma"] .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
+.site[data-medical-variant="soma"] .cards article{background:#e9eadd;border:0;border-radius:24px}
+.site[data-medical-variant="soma"] .cards img{height:330px}
+.site[data-medical-variant="soma"] .cards p{color:#4f604f}
+.site[data-medical-variant="soma"] .journey{background:#e3e6d5;color:#293c30;display:grid;grid-template-columns:1fr 1fr;gap:36px;padding:60px 6%;min-height:670px}
+.site[data-medical-variant="soma"] .journeyPhoto{position:relative;grid-column:1;grid-row:1 / 3;z-index:0;align-self:stretch;min-height:500px;border-radius:150px 150px 18px 18px;overflow:hidden}
+.site[data-medical-variant="soma"] .journeyShade{display:none}
+.site[data-medical-variant="soma"] .journeyBody{grid-column:2;width:100%;max-width:none}
+.site[data-medical-variant="soma"] .journeyAnswer{background:#f5f4eb;border-color:#49614933;backdrop-filter:none}
+.site[data-medical-variant="soma"] .journeySummary{color:#4f604f}
+.site[data-medical-variant="soma"] .journey .button{background:#496149;color:#fff!important;border-color:#496149}
+.site[data-medical-variant="soma"] .journeyControls{grid-column:2;display:grid;grid-template-columns:1fr 1fr;margin:0;align-self:start}
+.site[data-medical-variant="soma"] .journeyControls button{background:transparent;color:#293c30;border-color:#49614955;backdrop-filter:none}
+.site[data-medical-variant="soma"] .journeyControls button[aria-pressed="true"]{background:#496149;color:#fff}
+.site[data-medical-variant="soma"] .request{background:#e6e9d9}
+.site[data-medical-variant="soma"] .footer{background:#293c30}
+.site[data-medical-variant="soma"] .footer>p{color:#d6dfce}
+
+/* Every new design keeps long customer names and mobile controls usable. */
+.site:is([data-medical-variant="aurelia"],[data-medical-variant="verve"],[data-medical-variant="soma"]) .header>.brand{white-space:normal;max-width:35%;line-height:1.15}
+@media(max-width:1100px){.site[data-medical-variant="verve"] .cards article{display:block}.site[data-medical-variant="verve"] .cards img{height:300px;min-height:0}.site[data-medical-variant="aurelia"] .heroImage{min-height:540px}}
+@media(max-width:640px){
+  .site:is([data-medical-variant="aurelia"],[data-medical-variant="verve"],[data-medical-variant="soma"]) .header>.brand{max-width:68%;font-size:24px}
+  .site[data-medical-variant="aurelia"] .hero{grid-template-columns:1fr;padding:35px 6% 45px;gap:35px}
+  .site[data-medical-variant="aurelia"] .hero h1{font-size:54px}
+  .site[data-medical-variant="aurelia"] .heroImage{min-height:430px;margin:10px}
+  .site:is([data-medical-variant="aurelia"],[data-medical-variant="verve"],[data-medical-variant="soma"]) .cards{grid-template-columns:1fr}
+  .site[data-medical-variant="aurelia"] .cards img{height:320px}
+  .site[data-medical-variant="verve"] .hero{grid-template-columns:1fr}
+  .site[data-medical-variant="verve"] .hero>div:first-child{order:1;padding:40px 7%}
+  .site[data-medical-variant="verve"] .heroImage{order:2;min-height:400px}
+  .site[data-medical-variant="verve"] .hero h1{font-size:44px}
+  .site[data-medical-variant="soma"] .hero{padding:35px 6%}
+  .site[data-medical-variant="soma"] .hero h1{font-size:52px}
+  .site[data-medical-variant="soma"] .heroImage{min-height:350px;border-radius:100px 100px 18px 18px}
+  .site[data-medical-variant="soma"] .values{margin:0 3%}
+  .site[data-medical-variant="soma"] .journey{display:flex;margin:15px 3%;padding:30px 6%;gap:25px}
+  .site[data-medical-variant="soma"] .journeyPhoto{min-height:340px;height:340px}
+  .site[data-medical-variant="soma"] .journeyControls{display:grid}
+  .site[data-medical-variant="soma"] .cards img{height:300px}
+}

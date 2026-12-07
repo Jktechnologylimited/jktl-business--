@@ -11,12 +11,14 @@ export function TemplateCanvas({
   document: content,
   contact,
   readOnly = false,
+  allowNavigation = false,
   title = "Your website live preview",
 }: {
   template: WebsiteTemplate;
   document: WebsiteDocument;
   contact: TemplateContact;
   readOnly?: boolean;
+  allowNavigation?: boolean;
   title?: string;
 }) {
   const [pagePath, setPagePath] = useState("");
@@ -77,8 +79,40 @@ export function TemplateCanvas({
             createPortal(
               <div
                 className="jktl-light"
+                onSubmitCapture={
+                  readOnly && allowNavigation
+                    ? (event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                      }
+                    : undefined
+                }
+                onClickCapture={
+                  readOnly && allowNavigation
+                    ? (event) => {
+                        const anchor = (event.target as Element).closest?.("a");
+                        const href = anchor?.getAttribute("href") || "";
+                        const base = `/template-canvas/${template.id}`;
+                        const target =
+                          href.startsWith("/") && !href.startsWith("//")
+                            ? new URL(href, "https://preview.invalid")
+                            : null;
+                        const internal =
+                          target?.origin === "https://preview.invalid" &&
+                          (target.pathname === base ||
+                            target.pathname.startsWith(base + "/"));
+                        if (anchor && !href.startsWith("#") && !internal) {
+                          event.preventDefault();
+                          event.stopPropagation();
+                        }
+                      }
+                    : undefined
+                }
                 inert={
-                  (readOnly && !content.beauty && content.design !== "legal") ||
+                  (readOnly &&
+                    !allowNavigation &&
+                    !content.beauty &&
+                    content.design !== "legal") ||
                   undefined
                 }
               >

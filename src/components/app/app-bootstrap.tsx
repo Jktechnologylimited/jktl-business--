@@ -13,7 +13,7 @@ export function AppBootstrap() {
   const pathname = usePathname();
   const registered = useRef(false);
   useEffect(() => {
-    if (registered.current || pathname.startsWith("/chatbots/")) return;
+    if (registered.current || /^\/(?:chatbots|website-preview|website-invitation|sales-preview|sales-checkout)(?:\/|$)/.test(pathname)) return;
     if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
       registered.current = true;
       navigator.serviceWorker.register("/sw.js").catch(() => {

@@ -23,6 +23,7 @@ const icons: Record<string, typeof Users> = {
   "/admin/affiliates": Handshake, "/admin/partners": Handshake,
   "/admin/domains": Globe, "/admin/business-email": Mail,
   "/admin/custom-projects": Layers, "/admin/content": FileText,
+  "/admin/client-websites": Globe,
   "/admin/features": Settings, "/admin/emails": Mail,
   "/admin/broadcasts": Mail, "/admin/knowledge": BookOpen,
   "/admin/team": Users, "/admin/team/structure": Users,

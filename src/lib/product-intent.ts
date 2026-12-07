@@ -10,6 +10,10 @@ export function selectedDomain(params: Params) {
     : "";
 }
 export function emailIntent(params: Params) {
+  if (params.get("next") === "website-invite") {
+    const token = params.get("invite") || "";
+    return /^[a-f0-9]{64}$/.test(token) ? "?next=website-invite&invite=" + token : "";
+  }
   if (["invoices", "payments"].includes(params.get("next") || ""))
     return "?next=" + params.get("next");
   if (params.get("next") === "plans") return "?next=plans";
@@ -61,6 +65,10 @@ export function emailIntent(params: Params) {
   );
 }
 export function emailDestination(params: Params) {
+  if (params.get("next") === "website-invite") {
+    const token = params.get("invite") || "";
+    return /^[a-f0-9]{64}$/.test(token) ? "/website-invitation?token=" + token : null;
+  }
   if (params.get("next") === "invoices") return "/business/invoices";
   if (params.get("next") === "payments") return "/business/settings#payments";
   if (params.get("next") === "plans") return "/business/plans";

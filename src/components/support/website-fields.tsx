@@ -1,13 +1,16 @@
 "use client";
 import { BeautyFields } from "@/components/templates/BeautyFields";
-import { templateDraft, type WebsiteDocument } from "@/lib/website-templates";
+import { templateDraft, personalizeWebsiteDocument, type WebsiteDocument } from "@/lib/website-templates";
+import { WebsiteContactFields } from "@/components/templates/WebsiteContactFields";
 export function WebsiteFields({
   value,
   onChange,
   templateId,
+  manageIdentity = true,
 }: {
   value: WebsiteDocument;
   templateId?: string;
+  manageIdentity?: boolean;
   onChange: (d: WebsiteDocument) => void;
 }) {
   const fields: [keyof WebsiteDocument, string][] = [
@@ -28,7 +31,7 @@ export function WebsiteFields({
   ];
   return (
     <div className="space-y-5">
-      {value.beauty && <BeautyFields value={value} onChange={onChange} />}
+      {value.beauty && <BeautyFields value={value} onChange={onChange} manageIdentity={manageIdentity} />}
       {templateId === "hair-salon" && !value.beauty && (
         <div className="space-y-3 rounded-xl border border-border p-4">
           <p className="text-sm">
@@ -48,14 +51,15 @@ export function WebsiteFields({
           </button>
         </div>
       )}
-      {fields.map(([key, label]) => (
+      {!value.beauty && manageIdentity && <WebsiteContactFields value={value} onChange={onChange} />}
+      {fields.filter(([key]) => manageIdentity || (key !== "brandName" && key !== "logoUrl")).map(([key, label]) => (
         <label className="block text-sm" key={key}>
           {label}
           <textarea
             aria-label={label}
             value={String(value[key] || "")}
             maxLength={3000}
-            onChange={(e) => onChange({ ...value, [key]: e.target.value })}
+            onChange={(e) => onChange(key === "brandName" ? personalizeWebsiteDocument(value, { brandName: e.target.value }) : { ...value, [key]: e.target.value })}
             className="mt-2 min-h-16 w-full rounded-xl border border-border-strong bg-paper p-3"
           />
         </label>

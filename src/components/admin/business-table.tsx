@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { SearchInput } from "@/components/app/search-input";
 import { FilterTabs } from "@/components/app/filter-tabs";
@@ -22,7 +23,7 @@ const SUBSCRIPTION_META: Record<AdminBusinessRow["subscriptionStatus"], { label:
   inactive: { label: "Inactive", tone: "warning" },
 };
 
-export function AdminBusinessTable({ businesses }: { businesses: AdminBusinessRow[] }) {
+export function AdminBusinessTable({ businesses, canCreateClientWebsite = false }: { businesses: AdminBusinessRow[]; canCreateClientWebsite?: boolean }) {
   const [query, setQuery] = useState("");
   const [type, setType] = useState<string>(ALL);
 
@@ -42,7 +43,7 @@ export function AdminBusinessTable({ businesses }: { businesses: AdminBusinessRo
   }, [businesses, query, type]);
 
   if (businesses.length === 0) {
-    return <EmptyState title="No business accounts yet" description="New Business signups appear here automatically. Add a custom client in Custom Projects to manage a JKTL-built website." />;
+    return <EmptyState title="No business accounts yet" description={canCreateClientWebsite ? "New Business signups appear here automatically. Prepare a template site in Client websites, or use Custom Projects for custom-built work." : "New Business signups appear here automatically."} action={canCreateClientWebsite ? <Link href="/admin/client-websites?new=1" className="font-semibold text-primary-strong underline">Create a client website</Link> : undefined} />;
   }
 
   return (

@@ -5,6 +5,8 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 const BASE_URL = "https://api.paystack.co";
 
+export const isPaystackConfigured = () => Boolean(process.env.PAYSTACK_SECRET_KEY?.trim());
+
 function secretKey(): string {
   const key = process.env.PAYSTACK_SECRET_KEY;
   if (!key) throw new Error("PAYSTACK_SECRET_KEY is not configured.");

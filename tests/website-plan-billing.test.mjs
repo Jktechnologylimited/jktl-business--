@@ -390,6 +390,7 @@ test("signed website webhook lifecycle: retries early attachment, confirms renew
           ).length > 0,
       };
       const route = load("../src/app/api/webhooks/paystack/route.ts", {
+        "@/lib/sales/service": { handleSalesEvent: async () => false },
         "@/lib/distribution/notifications": {
           flushProgramNotices: async () => ({}),
         },

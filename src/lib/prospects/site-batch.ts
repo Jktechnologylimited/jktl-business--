@@ -96,7 +96,7 @@ export async function startSiteBuildJob(params: { limit?: number; onlyWithPhotos
     INSERT INTO site_build_targets (job_id, prospect_id)
     SELECT ${jobId}, p.id
     FROM prospects p
-    WHERE p.status = 'qualified'
+    WHERE p.status = 'qualified' AND COALESCE(p.raw->>'jktl_sales_engine','')<>'true'
       AND p.site_organization_id IS NULL
       AND p.excluded_reason = ''
       ${params.onlyWithPhotos ? sql`AND jsonb_array_length(COALESCE(p.enrichment->'photos', '[]'::jsonb)) >= 3` : sql``}

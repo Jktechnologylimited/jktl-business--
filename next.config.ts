@@ -39,6 +39,13 @@ const nextConfig: NextConfig = {
         source: "/onboarding/:path*",
         headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
       },
+      ...["/website-preview/:path*", "/website-invitation", "/sales-preview/:path*", "/sales-checkout/:path*"].map(source => ({ source, headers: [
+        { key: "Cache-Control", value: "private, no-store, max-age=0" },
+        { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" },
+        { key: "Referrer-Policy", value: "no-referrer" },
+        { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+        { key: "X-Frame-Options", value: "DENY" },
+      ] })),
       {
         source: "/pay/:path*",
         headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],

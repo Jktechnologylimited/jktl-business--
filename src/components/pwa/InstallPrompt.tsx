@@ -33,7 +33,7 @@ export function InstallPrompt() {
   const shown = useRef(false);
   const eligible =
     !path.startsWith("/play/") &&
-    !/^\/(admin|affiliates|affiliate|sites|template-canvas|chatbots)(\/|$)/.test(path) &&
+    !/^\/(admin|affiliates|affiliate|sites|template-canvas|chatbots|website-preview|website-invitation|sales-preview|sales-checkout)(\/|$)/.test(path) &&
     !/^\/templates\//.test(path);
   useEffect(() => {
     const onPrompt = (e: Event) => {

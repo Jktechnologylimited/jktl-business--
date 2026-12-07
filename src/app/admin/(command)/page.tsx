@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { guardAdminPage } from "@/lib/admin-page-guard";
+import { can } from "@/lib/admin-permissions";
 import { PageHeader } from "@/components/app/page-header";
 import { StatTile } from "@/components/app/stat-tile";
 import { AdminBusinessTable } from "@/components/admin/business-table";
@@ -13,14 +14,15 @@ export const dynamic = "force-dynamic";
 export default async function AdminHomePage() {
   // Enforced here, not only in the navigation: a redirect on the layout is a
   // convenience, and this is the check that holds if the URL is typed directly.
-  await guardAdminPage("view_businesses");
+  const actor = await guardAdminPage("view_businesses");
+  const canCreateClientWebsite = can(actor.role, "manage_client_websites", actor.permissions);
 
   const businesses = await listBusinessesForAdmin();
   const overview = summarize(businesses);
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader title="All businesses" action={<Link href="/admin/custom-projects" prefetch={false} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-xs font-semibold">Custom clients<ArrowUpRight size={14} aria-hidden="true" /></Link>} />
+      <PageHeader title="All businesses" action={<div className="flex flex-wrap gap-2">{canCreateClientWebsite && <Link href="/admin/client-websites?new=1" prefetch={false} className="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-on-primary">Create client website<ArrowUpRight size={14} aria-hidden="true" /></Link>}<Link href="/admin/custom-projects" prefetch={false} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-xs font-semibold">Custom clients<ArrowUpRight size={14} aria-hidden="true" /></Link></div>} />
       <p className="-mt-2 text-sm text-ink-muted">
         Every business on JKTL Business, at a glance — account and plan status only. Customer, booking and sales
         records stay inside each business&apos;s own dashboard.
@@ -43,7 +45,7 @@ export default async function AdminHomePage() {
         <div className="mt-3"><IntegrationHealth /></div>
       </details>
 
-      <AdminBusinessTable businesses={businesses} />
+      <AdminBusinessTable businesses={businesses} canCreateClientWebsite={canCreateClientWebsite} />
     </div>
   );
 }

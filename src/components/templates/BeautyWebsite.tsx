@@ -424,7 +424,7 @@ export function BeautyWebsite({
                 ))}
               </div>
             </section>
-            <section className={`${styles.section} ${styles.spaTeam}`}>
+            {b.stylists.length > 0 && (<section className={`${styles.section} ${styles.spaTeam}`}>
               <p className={styles.eyebrow}>MEET THE STUDIO TEAM</p>
               <h2>{doc.featureTitle}</h2>
               <p>{doc.featureText}</p>
@@ -440,7 +440,7 @@ export function BeautyWebsite({
                   </article>
                 ))}
               </div>
-            </section>
+            </section>)}
             <div className={styles.spaPhotoStrip}>
               {doc.gallery.map((image, i) => (
                 <div key={i}>
@@ -492,7 +492,7 @@ export function BeautyWebsite({
                 "A welcoming space for your next appointment",
               )}
             </section>
-            <section className={`${styles.section} ${styles.spaReviews}`}>
+            {stories.length > 0 && (<section className={`${styles.section} ${styles.spaReviews}`}>
               <p className={styles.eyebrow}>
                 {b.demoContent && !reviews.length
                   ? "EDITABLE DEMO TESTIMONIALS"
@@ -508,7 +508,7 @@ export function BeautyWebsite({
                 ))}
               </div>
               {!stories.length && <p>Your guests’ words belong here.</p>}
-            </section>
+            </section>)}
             <section className={`${styles.section} ${styles.spaNotes}`}>
               <p className={styles.eyebrow}>FROM THE STUDIO</p>
               <h2>{doc.faqTitle}</h2>
@@ -644,7 +644,7 @@ export function BeautyWebsite({
                 ))}
               </div>
             </section>
-            <section className={`${styles.section} ${styles.barberTeam}`}>
+            {b.stylists.length > 0 && (<section className={`${styles.section} ${styles.barberTeam}`}>
               <h2>{doc.featureTitle}</h2>
               <p>{doc.featureText}</p>
               <div className={styles.team}>
@@ -660,8 +660,8 @@ export function BeautyWebsite({
                 ))}
               </div>
               {link("about", "Our story →", styles.textLink)}
-            </section>
-            <section className={styles.barberReviews}>
+            </section>)}
+            {stories.length > 0 && (<section className={styles.barberReviews}>
               <p className={styles.eyebrow}>
                 {b.demoContent && !reviews.length
                   ? "EDITABLE DEMO TESTIMONIALS"
@@ -677,7 +677,7 @@ export function BeautyWebsite({
                 ))}
               </div>
               {!stories.length && <p>Your clients’ words belong here.</p>}
-            </section>
+            </section>)}
           </>
         )}
         {path === "" && luxe && (
@@ -733,7 +733,7 @@ export function BeautyWebsite({
                 ))}
               </div>
             </section>
-            <section className={`${styles.section} ${styles.luxeTeam}`}>
+            {b.stylists.length > 0 && (<section className={`${styles.section} ${styles.luxeTeam}`}>
               <h2>{doc.featureTitle}</h2>
               <p>{doc.featureText}</p>
               <div className={styles.team}>
@@ -749,8 +749,8 @@ export function BeautyWebsite({
                 ))}
               </div>
               {link("about", "Get to know the studio →", styles.textLink)}
-            </section>
-            <section className={styles.luxeReviews}>
+            </section>)}
+            {stories.length > 0 && (<section className={styles.luxeReviews}>
               <div>
                 <p className={styles.eyebrow}>
                   {b.demoContent && !reviews.length
@@ -767,7 +767,7 @@ export function BeautyWebsite({
                 {!stories.length && <p>Your clients’ words belong here.</p>}
               </div>
               {photo(doc.heroImage, "A portrait from the studio edit")}
-            </section>
+            </section>)}
             <section className={styles.luxeVisit}>
               {photo(b.aboutImage, "A welcoming salon interior")}
               <div>
@@ -802,7 +802,7 @@ export function BeautyWebsite({
               <p>A personal approach to every detail.</p>
               {services()}
             </section>
-            <section
+            {stories.length > 0 && (<section
               className={styles.atelierStories}
               aria-label="Client stories"
             >
@@ -824,8 +824,8 @@ export function BeautyWebsite({
                 ))}
                 {!stories.length && <p>Your clients’ words belong here.</p>}
               </div>
-            </section>
-            <section className={`${styles.section} ${styles.atelierTeam}`}>
+            </section>)}
+            {b.stylists.length > 0 && (<section className={`${styles.section} ${styles.atelierTeam}`}>
               <p className={styles.eyebrow}>
                 A CREATIVE SPIRIT. A PERSONAL TOUCH.
               </p>
@@ -842,7 +842,7 @@ export function BeautyWebsite({
                 ))}
               </div>
               {link("about", "Discover our story →", styles.textLink)}
-            </section>
+            </section>)}
           </>
         )}
         {path === "" && !atelier && !luxe && !barber && !spa && (
@@ -973,7 +973,7 @@ export function BeautyWebsite({
                 </ul>
               </div>
             </section>
-            <section className={styles.section}>
+            {b.stylists.length > 0 && (<section className={styles.section}>
               <div className={styles.sectionHeading}>
                 <div>
                   <p className={styles.eyebrow}>
@@ -995,7 +995,7 @@ export function BeautyWebsite({
                   </article>
                 ))}
               </div>
-            </section>
+            </section>)}
           </>
         )}
         {path === "services" && (

@@ -1,6 +1,26 @@
 import type { HelpGuide } from "@/lib/support/knowledge";
 export const PLATFORM_GUIDES: HelpGuide[] = [
   {
+    id: "client-website-handover", title: "Build a client template site, share a preview and hand it over",
+    tags: ["owner", "client websites", "draft", "handover", "invitation", "preview", "password", "template"], route: "/admin/client-websites",
+    summary: "The platform Owner can prepare a JKTL template site before the client creates an account, then invite the client to manage the saved website in JKTL Business.",
+    steps: [
+      "In your owner dashboard, open Customers → Client websites, or use Create client website from Businesses. Enter the business name, owner’s name and email, business type, preferred website address and a JKTL template. Creating this draft sends no email and creates no customer account.",
+      "Open the draft, edit its content and save. Review desktop and mobile previews and replace all sample contact information, services and images before sharing. Save conflicts protect changes made in another tab; keep a copy of unsaved work before reloading.",
+      "In Share preview, create the view-only link and send it to the client using your usual contact method. It works without signup, expires in seven days and does not permit editing, payments or bookings. Anyone holding the link can view the saved draft. Replacing or revoking it closes the old link.",
+      "After the client reviews it, use Hand over → Send owner invitation. Check the recipient carefully. The email uses JKTL’s existing sender and Reply-To settings and contains a single-use invitation lasting 48 hours. The website is locked while the invitation is active; revoke it before editing the content or email address.",
+      "The invited client signs into their existing Business account or chooses their own password. Existing account holders choose a workspace they own. They confirm an available website address and accept. No existing website or password is overwritten, and no payment or paid subscription is started.",
+      "The saved design is added to the client’s Website list and opens in the existing editor. They can edit and publish it, manage invoices and use the normal Business tools. Preview and invitation links close after acceptance. Keep account-specific support in the existing Help & Support workflow.",
+    ],
+    problems: [
+      "Invitation not received: check Emails → History. Provider acceptance confirms submission, not arrival in the inbox. Unconfirmed delivery can still mean an email arrived; revoke the invitation explicitly before replacing it.",
+      "Address already taken: choose another address or an offered suggestion. Uniqueness is confirmed on acceptance, even if an earlier availability check showed it free.",
+      "Different account signed in: use Use a different account and sign in with the invited email. Never send the client your own credentials or ask them to share a password.",
+      "Preview expired or revoked: create a new preview from the owner workspace. An accepted invitation cannot be reused; the client should use normal Business sign-in.",
+    ],
+    escalate: "Ask an Owner to review missing or wrongly addressed drafts and invitations. Existing client credentials and private business records are never exposed through a preview link.",
+  },
+  {
     id: "support-ai",
     title: "Ask JKTL AI and reach a human when you need one",
     tags: ["ask ai", "assistant", "knowledge", "guidance", "human", "support"],

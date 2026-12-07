@@ -1,3 +1,4 @@
+import { handleSalesEvent } from "@/lib/sales/service";
 import { handleMerchantPaymentEvent } from "@/lib/company-finance/payments";
 import { flushProgramNotices } from "@/lib/distribution/notifications";
 import {
@@ -103,6 +104,16 @@ export async function POST(request: NextRequest) {
     Array.isArray(data)
   )
     return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
+  try {
+    if (await handleSalesEvent(event, data)) {
+      if (event === "charge.success") after(async () => {
+        try { const { runSalesOrderJobs } = await import("@/lib/sales/jobs"); await runSalesOrderJobs(String(data.reference || "")); } catch { /* Durable queue remains available. */ }
+      });
+      return NextResponse.json({ ok: true });
+    }
+  } catch {
+    return NextResponse.json({ error: "Sales payment needs reconciliation; retry required." }, { status: 503 });
+  }
   try {
     if (await handleMerchantPaymentEvent(event, data))
       return NextResponse.json({ ok: true });

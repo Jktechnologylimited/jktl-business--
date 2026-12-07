@@ -144,3 +144,7 @@ The Support role, customer help centre, AI-to-human handoff, scoped website
 assistance, staff PWA alerts and review moderation are documented in
 [SUPPORT_AND_REVIEWS.md](docs/SUPPORT_AND_REVIEWS.md). Migration 037 is included
 in prebuild. The public help library is also mirrored in JKTL Main.
+
+## Internal Sales Engine
+
+The existing owner lead workspace now includes lead import, independent template demonstrations, reviewed WhatsApp drafts, annual-plan payment links and secure paid owner handover. See [Sales Engine operations, migrations and limitations](docs/sales-engine.md). Deployment and live provider validation remain separate steps.

@@ -89,7 +89,7 @@ test("new guest visits and image comparison fields validate, round-trip and can 
 test("the existing editor exposes the new guest-visit and comparison controls", () => {
   const { BeautyFields } = load(
     "../src/components/templates/BeautyFields.tsx",
-    common,
+    { ...common, "./WebsiteContactFields": load("../src/components/templates/WebsiteContactFields.tsx", common) },
   );
   const tattoo = renderToStaticMarkup(
     createElement(BeautyFields, {

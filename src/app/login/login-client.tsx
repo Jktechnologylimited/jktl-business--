@@ -60,6 +60,7 @@ function LoginForm({ searchParams }: { searchParams: AuthQuery }) {
         "affiliate-invite",
         "partner-invite",
         "team-invite",
+        "website-invite",
       ].includes(params.get("next") || "")
     ) {
       router.replace(emailDestination(params) || "/business");
@@ -118,6 +119,7 @@ function LoginForm({ searchParams }: { searchParams: AuthQuery }) {
           "affiliate-invite",
           "partner-invite",
           "team-invite",
+          "website-invite",
         ].includes(value || "")
       )
         router.replace(emailDestination(params) || "/business");

@@ -4,13 +4,16 @@ import type {
   BeautyContent,
   WebsiteOffering,
 } from "@/lib/website-templates";
+import { WebsiteContactFields } from "./WebsiteContactFields";
 import { beautyPagePaths, beautyPageMeta } from "@/lib/website-templates";
 export function BeautyFields({
   value,
   onChange,
+  manageIdentity = true,
 }: {
   value: WebsiteDocument;
   onChange: (value: WebsiteDocument) => void;
+  manageIdentity?: boolean;
 }) {
   const b = value.beauty;
   if (!b) return null;
@@ -60,12 +63,12 @@ export function BeautyFields({
       <h3 className="text-lg font-semibold">
         {b.design === "tattoo"
           ? "Artist pages & details"
-          : "Salon pages & details"}
+          : "Website pages & details"}
       </h3>
       <p className="text-sm text-ink-muted">
         Business name, logo, main copy, colours, gallery and social links use
         the existing website fields. Changes stay in your draft until you save.
-        Booking requests use your published details; your salon confirms
+        Booking requests use your published details; your business confirms
         availability.
       </p>
       <label className="flex items-start gap-3 text-sm">
@@ -85,39 +88,14 @@ export function BeautyFields({
         2000,
       )}
       {text(
-        "Salon philosophy — one point per line",
+        "Care & service principles — one point per line",
         b.philosophy.join("\n"),
         (v) => update({ philosophy: v.split("\n").filter(Boolean) }),
         2000,
       )}
-      <h4 className="font-semibold">Contact information</h4>
-      <p className="text-xs text-ink-muted">
-        Blank contact fields use your business profile where available. Use an
-        international number for WhatsApp, for example +234… .
-      </p>
-      {(["phone", "email", "address", "whatsapp", "mapUrl"] as const).map(
-        (key) =>
-          text(
-            (
-              {
-                phone: "Phone",
-                email: "Contact email",
-                address: "Salon address",
-                whatsapp: "WhatsApp number",
-                mapUrl: "Map destination (HTTPS)",
-              } as const
-            )[key],
-            b.contact[key],
-            (v) => update({ contact: { ...b.contact, [key]: v } }),
-            key === "mapUrl"
-              ? 2000
-              : key === "address"
-                ? 500
-                : key === "email"
-                  ? 254
-                  : 40,
-          ),
-      )}
+      {manageIdentity && <WebsiteContactFields value={value} onChange={onChange} />}
+      <h4 className="font-semibold">Other contact options</h4>
+      {(["whatsapp", "mapUrl"] as const).map(key => text(key === "whatsapp" ? "WhatsApp number" : "Map destination (HTTPS)", b.contact[key], v => update({ contact: { ...b.contact, [key]: v } }), key === "mapUrl" ? 2000 : 40))}
       <h4 className="font-semibold">Opening hours</h4>
       {b.hours.map((h, i) => (
         <fieldset key={i} className="space-y-3 border-t border-border pt-3">

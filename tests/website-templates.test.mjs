@@ -137,9 +137,9 @@ const { CoffeeWebsite } = loadTs("../src/components/templates/CoffeeWebsite.tsx"
 const { MedicalWebsite } = loadTs("../src/components/templates/MedicalWebsite.tsx", { ...sharedRendererDeps, "./MedicalWebsite.module.css": rendererCss });
 test("all industry templates plus the new beauty atelier and blanks have complete, valid, independent documents", () => {
   const { websiteTemplates: all } = catalogue;
-  assert.equal(all.length, 224);
-  assert.equal(all.filter((t) => t.kind !== "blank").length, 222);
-  assert.equal(new Set(all.map((t) => t.id)).size, 224);
+  assert.equal(all.length, 227);
+  assert.equal(all.filter((t) => t.kind !== "blank").length, 225);
+  assert.equal(new Set(all.map((t) => t.id)).size, 227);
   assert.ok(new Set(all.map((t) => t.layout)).size >= 10);
   for (const id of ["law-firm", "church", "school", "music-label", "med-spa"])
     assert.ok(catalogue.getWebsiteTemplate(id));
@@ -824,11 +824,10 @@ test("beauty atelier is editable, keeps its design through parsing and renders i
   );
   for (const text of [
     "Our signature edit",
-    "The artists behind the details",
     "My Beauty Studio",
-    "EDITABLE DEMO TESTIMONIAL",
   ])
     assert.ok(html.includes(text));
+  assert.ok(!html.includes("Your clients’ words belong here."));
   assert.ok(html.includes("/services/skin-ritual"));
   const service = renderToStaticMarkup(
     createElement(BeautyWebsite, {
@@ -853,10 +852,7 @@ test("Velour is an independent editable salon design with working service routes
   );
   for (const text of [
     "Our signature services",
-    "Meet our artists",
-    "Words from our clients",
     "Ready for your next chapter?",
-    "EDITABLE DEMO TESTIMONIALS",
   ])
     assert.ok(html.includes(text), text);
   assert.ok(html.includes("/services/signature-cut"));
@@ -881,10 +877,7 @@ test("Crown & Blade preserves its barber design and original booking/gallery con
   for (const text of [
     "Our signature services",
     "The art of the craft",
-    "Meet the barbers",
-    "What our clients say",
     "Barbershop work gallery",
-    "EDITABLE DEMO TESTIMONIALS",
   ])
     assert.ok(html.includes(text), text);
   assert.ok(html.includes("/services/traditional-shave"));

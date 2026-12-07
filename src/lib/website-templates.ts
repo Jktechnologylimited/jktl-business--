@@ -66,13 +66,14 @@ export type WebsiteOffering = {
 export type WebsiteDocument = {
   design?: "legal" | "dressmaker" | "jewellery" | "cosmetics" | "medical" | "coffee";
   legalVariant?: "family";
-  medicalVariant?: "forest" | "cinematic";
+  medicalVariant?: "forest" | "cinematic" | "aurelia" | "verve" | "soma";
   aboutImage?: string;
   demoContent?: boolean;
   beauty?: BeautyContent;
   version: 1;
   blank?: boolean;
   logoUrl?: string;
+  contactDetails?: WebsiteContactDetails;
   serviceAreas?: string[];
   socials?: { platform: string; url: string }[];
   reviews?: { name: string; quote: string; rating: number }[];
@@ -112,6 +113,8 @@ export type WebsiteTemplate = {
   sectionOrder: string[];
   document: WebsiteDocument;
 };
+export type WebsiteContactDetails = Partial<Record<"email" | "phone" | "address" | "city" | "state", string>>;
+export type WebsiteIdentity = WebsiteContactDetails & { brandName?: string; logoUrl?: string };
 const seeds = [
   {
     id: "law-firm",
@@ -4966,6 +4969,66 @@ websiteTemplates.unshift({
   }
 });
 
+// Finished starter copy for the original industry designs and their editions.
+// Only defaults change here; saved customer documents are never rewritten.
+const starterGuides: Record<string, { title: string; text: string; faqs: [string, string][] }> = {
+  "hair-salon": { title: "Your next look starts with a conversation.", text: "Tell us about your hair, your routine and the look you have in mind. Discuss the service, timing and price with your stylist before confirming your visit.", faqs: [["How do I choose the right salon service?", "Share your hair history, current routine and the result you would like to explore. A consultation helps the stylist explain suitable options, preparation and the time involved."], ["Is my appointment confirmed when I enquire?", "An enquiry starts a conversation. The salon confirms availability, the service, current price and booking arrangements separately before your visit."]] },
+  "law-firm": { title: "From your first question to a clear next step.", text: "Explain the matter you need help with, share the relevant documents and discuss your options. Scope, professional fees and engagement arrangements are agreed before work begins.", faqs: [["What should I bring to a first legal consultation?", "Bring the contracts, correspondence, dates and other documents connected to your matter. A short summary of your priorities helps us understand what you need."], ["Does sending an enquiry appoint you as my lawyer?", "No. We first review your enquiry and confirm whether we can assist. Any engagement, scope and fees must be agreed separately. Do not rely on a website enquiry for an urgent deadline."]] },
+  church: { title: "Make yourself at home, one visit at a time.", text: "Ask about our next gathering, explore the community and find a way to get involved that suits your season of life. You do not need to have every question answered before your first visit.", faqs: [["Can I visit if this is my first time?", "Yes. Contact us for the current gathering time, location and what to expect. Let us know if you would appreciate help planning your visit."], ["How do I find out about groups or family activities?", "Ask about the groups and activities currently available, including any age requirements, accessibility arrangements and how to take part."]] },
+  school: { title: "A thoughtful first step in your child’s education.", text: "Tell us about your child, explore the learning environment and discuss the programmes available for their age. Admissions requirements, term dates and fees are explained before an application is completed.", faqs: [["How do we begin an admissions enquiry?", "Share your child’s age, the class or programme you are considering and your preferred start date. We will explain current availability, application requirements and the next step."], ["Can we visit before applying?", "Contact the academy to ask about visits, open days and appointments. Confirm the arrangements before travelling and bring any questions about learning, care and school life."]] },
+  "music-label": { title: "Good work starts with a shared direction.", text: "Share your sound, your ambitions and the project you have in mind. Creative direction, deliverables, rights and release arrangements are discussed before a collaboration is agreed.", faqs: [["How can an artist or collaborator get in touch?", "Send a short introduction and links to work you have permission to share. Tell us what you are creating and the kind of collaboration you would like to explore."], ["Does submitting music create an agreement?", "No. Sending a demo or enquiry does not create a recording, management or release agreement. Rights, responsibilities and commercial terms must be agreed separately."]] },
+  "med-spa": { title: "Informed choices for your skin.", text: "Begin with a discussion of your skin, routine and goals. Your practitioner can explain suitable options, limitations, fees and aftercare before you decide whether to proceed.", faqs: [["Do I need to know which treatment I want?", "No. A consultation is a place to discuss what you have noticed and the changes you would like to explore. Treatment choices depend on an individual suitability review."], ["How do I find out about fees and recovery?", "Ask for the current consultation fee and a personal treatment quote. Discuss preparation, recovery, potential risks and aftercare with your practitioner before agreeing to treatment."]] },
+  construction: { title: "A clear brief. A practical plan.", text: "Share the site, drawings and scope you have in mind. A useful project plan brings together the work required, budget, approvals and programme, with responsibilities confirmed before work starts.", faqs: [["What information helps you prepare a project quote?", "Tell us the location, type of work, approximate scope and preferred timing. Share any drawings or specifications you are authorised to provide; a site assessment may be needed."], ["How are timelines and project changes agreed?", "The programme, inclusions and responsibilities are confirmed in the project agreement. Changes to scope, cost or timing should be reviewed and agreed before additional work begins."]] },
+  "real-estate": { title: "Find a property that fits your next chapter.", text: "Start with your location, budget and property needs. Confirm current availability, arrange a viewing and ask for the information needed to make an informed decision before committing.", faqs: [["How do I arrange a property viewing?", "Tell us which property interests you and when you would like to visit. Availability and viewing arrangements are confirmed separately; an enquiry does not reserve a property."], ["What should I check before paying for a property?", "Review the property details, ownership documents and transaction terms. Seek appropriate independent legal and professional advice before paying or signing an agreement."]] },
+  restaurant: { title: "Good food, with the details taken care of.", text: "Explore the menu, ask about ingredients and plan your visit. For a table, group occasion or special request, let us confirm the arrangements before you arrive.", faqs: [["Can I ask about ingredients or dietary needs?", "Yes. Tell the team about allergies or dietary requirements before ordering. Ask about current ingredients and preparation; do not assume an item is allergen-free."], ["How do I book a table or discuss a group visit?", "Send your preferred date, time and party size. The team will confirm availability, any deposit requirements and arrangements for your visit separately."]] },
+  hotel: { title: "Make room for a considered stay.", text: "Share your dates, number of guests and the stay you have in mind. Confirm room availability, the current rate and the booking terms before making travel plans or a payment.", faqs: [["How do I check rooms for my dates?", "Tell us your arrival and departure dates, number of guests and any room preferences. We will confirm the available options and current rates."], ["Where can I find booking and cancellation terms?", "Ask for the terms attached to your selected rate, including check-in arrangements, deposits, changes and cancellations. A website enquiry is not a confirmed reservation."]] },
+  fashion: { title: "Find your fit. Make it your own.", text: "Explore the collection, check measurements and ask about the details that matter to you. Availability, delivery and any alterations are confirmed before your order is agreed.", faqs: [["How do I choose the right size?", "Check the measurements for the item you are considering and compare them with a garment that fits you well. Ask for guidance if you are between sizes or need a particular fit."], ["How do I confirm delivery or returns?", "Ask about the current delivery options, timing and return conditions for your item before ordering. Custom or altered pieces may have different conditions."]] },
+  retail: { title: "A little help finding the right thing.", text: "Browse the selection, ask about a product and confirm what is available. The team can explain current pricing, fulfilment options and any product-specific care or return information.", faqs: [["How do I check whether an item is available?", "Send the product name, option and quantity you need. Stock and prices are confirmed before an order is accepted; a displayed item is not a reservation."], ["Can I ask about collection, delivery or returns?", "Yes. Confirm the fulfilment options, expected timing and applicable return conditions before paying. Keep your order confirmation and receipt for follow-up."]] },
+  "auto-service": { title: "Understand the fault before the work begins.", text: "Tell us what you have noticed about your vehicle and arrange an assessment. Findings, recommended work and a quote are explained before you authorise a repair.", faqs: [["What should I tell you when requesting a vehicle assessment?", "Include the make, model, year and the symptoms you have noticed, such as a noise, warning light or starting problem. Let us know if the vehicle can be driven safely."], ["Will you confirm the work and price before a repair?", "Ask for an assessment, the proposed scope and a current quote. Authorise the agreed work before it begins and request an update if further issues are found."]] },
+  clinic: { title: "Care begins with understanding your concerns.", text: "Share the reason for your visit and ask about an appointment. The care team can explain the consultation process and the next step appropriate to your situation.", faqs: [["What should I bring to an appointment?", "Bring relevant medical information, current medication details and any documents requested when your appointment is arranged. You can also write down the questions you would like to discuss."], ["Can I use the website for an emergency?", "No. Website messages are not an emergency service. If you need urgent medical help, contact the appropriate local emergency service or an emergency care provider directly."]] },
+  fitness: { title: "Build a routine that works for your life.", text: "Discuss your goals, experience and the movement you enjoy. Explore suitable sessions, ask about the schedule and agree a starting point that respects your current ability.", faqs: [["Can I start if I am new to exercise?", "Ask about sessions suitable for beginners and tell the team about your experience and any limitations. Seek advice from an appropriate healthcare professional where needed before starting a new routine."], ["How do I choose a session or package?", "Discuss your goals, availability and preferred format. Confirm the current schedule, price and booking conditions before committing to a session or package."]] },
+  photography: { title: "A clear brief makes room for better work.", text: "Tell us about the people, place and purpose of your project. Agree the creative direction, deliverables and usage before the shoot, so everyone knows what the finished work needs to do.", faqs: [["What should I include in a photography or film enquiry?", "Share the occasion or project, location, preferred date, approximate duration and how the work will be used. Reference images can help explain the mood you have in mind."], ["How are delivery and image rights agreed?", "Confirm the deliverables, editing scope, delivery schedule and permitted usage in your booking agreement. Additional edits, licensing or formats should be discussed separately."]] },
+  events: { title: "Bring the moving parts into one clear plan.", text: "Start with the occasion, the people and the atmosphere you want to create. We can discuss the brief, scope and practical arrangements before agreeing a plan for the event.", faqs: [["What information helps start an event enquiry?", "Tell us the type of occasion, preferred date, location, approximate guest count and budget range. Include any priorities that will shape the experience."], ["What happens before an event booking is confirmed?", "The scope, available date, fees and supplier responsibilities are reviewed and agreed. Ask about deposits, changes and cancellation conditions before confirming."]] },
+  travel: { title: "Plan the details before the departure.", text: "Share where you would like to go, your dates and the experience you want. Review the proposed arrangements, current availability and booking conditions before confirming your trip.", faqs: [["What should I include in a travel enquiry?", "Tell us your destination, dates, departure location, number of travellers and the type of experience you want. Share personal identity documents only through an agreed secure process when required."], ["Are travel arrangements confirmed when I enquire?", "No. Availability, prices, entry requirements and supplier conditions must be checked for your trip. Review the final itinerary and terms before paying or making other commitments."]] },
+  consultancy: { title: "A practical brief. A useful next step.", text: "Start with the decision or challenge you are working through. Define the desired outcome, agree the scope and understand the deliverables before beginning an engagement.", faqs: [["What should I include in a consultancy enquiry?", "Describe the challenge, the outcome you want, the people involved and your preferred timing. Avoid sending confidential records before an appropriate sharing arrangement is agreed."], ["How do we agree the scope and fees?", "We first clarify what support is needed, then confirm deliverables, responsibilities, fees and timing. A discovery enquiry does not itself create an engagement."]] },
+  nonprofit: { title: "Find a meaningful way to take part.", text: "Explore the work, ask about current programmes and discuss how you would like to contribute. Participation, partnerships and donations should follow clear, confirmed arrangements.", faqs: [["How can I get involved or discuss a partnership?", "Tell us about your interests, location and the kind of contribution you have in mind. We will explain the programmes and opportunities currently available."], ["How do I confirm an official donation channel?", "Contact the organisation through its published details before sending funds. Ask how a donation will be acknowledged and whether any intended use needs to be agreed."]] },
+};
+for (const template of websiteTemplates) {
+  const guide = starterGuides[template.sourceId || template.id];
+  if (guide && template.document.featureText === "Good things begin with a conversation. Get to know our approach and find the next step that feels right for you.") {
+    template.document.featureTitle = guide.title;
+    template.document.featureText = guide.text;
+    template.document.faqs = guide.faqs.map(([question, answer]) => ({ question, answer }));
+  }
+  if (template.id === "jewellery-luxe") template.document.aboutText = "Jewellery can hold a little of who we are: a favourite shape, a familiar texture, a feeling we return to. Our collection celebrates those quiet, personal connections.\n\nExplore pieces for everyday wear, meaningful gifts and special occasions. Ask about materials, sizing and care so you can choose a piece that feels right for you.";
+  if (template.id === "bridal-aura") template.document.featureTitle = "Your bridal beauty experience";
+}
+
+// Three original, complete med-spa sites. Stock imagery illustrates care, not patient outcomes.
+const newMedicalStarters = [
+  { id: "aurelia-med-spa", name: "Medical Spa — Aurelia", brand: "Aurelia Med Spa", variant: "aurelia", accent: "#896844", paper: "#fcf8f0", ink: "#302821", hero: "glam-portrait", eyebrow: "SKIN CARE, WITH ROOM TO BE YOURSELF.", headline: "A softer approach.\nA more confident you.", intro: "Personal skin consultations, considered facial care and guidance for your everyday routine. Take time to explore your options in a space that puts your comfort first.", aboutTitle: "Care that sees the person, not just the skin.", aboutText: "Your skin tells a story, and your goals are personal. We begin by listening: to the changes you have noticed, the routine you live with and the questions you want answered.\n\nTogether, we can explore an individual approach to skin care. Suitable options, practical preparation and aftercare are explained before you decide on your next step. There is space to ask, reflect and choose at your own pace.", serviceTitles: ["Personal skin consultation", "Considered facial care", "Texture & tone discussion", "Your everyday skin routine"], serviceCopy: ["A conversation about your skin, sensitivities, routine and priorities. Ask questions and explore a suitable starting point with your practitioner.", "Discuss facial care options and the experience you are looking for. The team will explain suitability, preparation and the current service details before a visit is arranged.", "Explore concerns about the appearance of texture or uneven tone. Understand the options, their limitations and whether a particular approach is appropriate for your skin.", "Bring your current routine into the conversation. Discuss practical care, product use and follow-up so your plan fits the life you actually live."], featureTitle: "Thoughtful care, from hello to follow-up.", featureItems: ["Share your skin goals and the questions on your mind.", "Review suitable options, preparation and a personal quote.", "Make an informed decision without pressure.", "Understand aftercare and discuss a follow-up if needed."], philosophy: ["A personal conversation", "Clear, considered choices", "Care at your own pace"] },
+  { id: "verve-aesthetics", name: "Aesthetic Clinic — Verve", brand: "Verve Aesthetics", variant: "verve", accent: "#173b54", paper: "#f7fafb", ink: "#112d40", hero: "doctor-smile", eyebrow: "CLEAR INFORMATION. PERSONAL DECISIONS.", headline: "Your questions.\nA clearer way forward.", intro: "Explore skin and aesthetic care through a consultation that starts with your goals. Understand the options, limitations and next steps before making a treatment decision.", aboutTitle: "A personal plan begins with a clear conversation.", aboutText: "Choosing aesthetic care should begin with understanding, not pressure. We make room to discuss what matters to you, review relevant information and explain the care options available.\n\nYour practitioner will discuss individual suitability, potential risks, costs and aftercare before any treatment is agreed. Where an option is not appropriate, the conversation can help you understand why and what to consider next.", serviceTitles: ["Aesthetic consultation", "Skin quality & texture", "Skin changes over time", "Review & care planning"], serviceCopy: ["Discuss your priorities and medical considerations with a practitioner. Learn what a proposed approach involves and which questions to ask before deciding.", "Explore concerns about the appearance and feel of your skin. Your practitioner will explain suitable options, expected recovery and the limitations of any proposed treatment.", "Talk about the changes you have noticed, including concerns about fine lines or uneven tone. A personal review helps establish what care may be appropriate.", "Review your experience, routine and goals with the team. Discuss aftercare, any concerns and whether a further consultation would be useful."], featureTitle: "Understand the plan before you proceed.", featureItems: ["Explain your goals and relevant health information.", "Discuss suitability, risks, alternatives and costs.", "Confirm your understanding before making a decision.", "Review aftercare instructions and follow-up arrangements."], philosophy: ["Questions welcomed", "Suitability considered", "Decisions explained"] },
+  { id: "soma-skin-wellness", name: "Skin & Wellness — Soma", brand: "Soma Skin & Wellness", variant: "soma", accent: "#496149", paper: "#f5f4eb", ink: "#293c30", hero: "spa-care", eyebrow: "GOOD CARE. A LITTLE MORE ROOM TO BREATHE.", headline: "Feel at home\nin your own skin.", intro: "A considered approach to skin care, facial rituals and everyday wellbeing. Start with a conversation and find a routine that respects your skin, your pace and your priorities.", aboutTitle: "Skin care that belongs in everyday life.", aboutText: "A useful care plan should make sense for you: your skin, your comfort and the routine you can sustain. We begin by hearing what you would like to explore and what a good experience means to you.\n\nFrom an initial consultation to aftercare guidance, the focus is on clear choices and a manageable next step. Ask about the services currently available, the preparation involved and what you can expect before arranging a visit.", serviceTitles: ["Skin & routine consultation", "Facial care rituals", "Comfort & skin sensitivity", "Ongoing care conversations"], serviceCopy: ["Talk through your skin concerns, current products and everyday routine. Explore a starting point and the questions you would like to discuss with a practitioner.", "Discover the facial-care options available and ask about the experience, ingredients and preparation. Suitability and service details are confirmed before your visit.", "Share sensitivities or previous reactions before choosing a service. Your practitioner can explain the approach, relevant precautions and whether an option is appropriate.", "Make space to review your routine and the changes you have noticed. Discuss practical aftercare and the follow-up arrangements that may support your plan."], featureTitle: "Your care journey, at your own pace.", featureItems: ["Tell us about your skin and the routine you live with.", "Explore available services and discuss suitability.", "Choose a next step that feels informed and manageable.", "Keep the conversation open with clear aftercare guidance."], philosophy: ["Listen before planning", "Respect your routine", "Keep care understandable"] },
+] as const;
+for (const seed of newMedicalStarters) {
+  const doc = JSON.parse(JSON.stringify(medicalDocument)) as WebsiteDocument;
+  Object.assign(doc, { brandName: seed.brand, medicalVariant: seed.variant, accent: seed.accent, paper: seed.paper, ink: seed.ink, heroImage: `/template-photos/african/${seed.hero}.jpg`, eyebrow: seed.eyebrow, headline: seed.headline, intro: seed.intro, aboutTitle: seed.aboutTitle, aboutText: seed.aboutText, offeringsTitle: seed.variant === "verve" ? "Explore your consultation options." : seed.variant === "soma" ? "Care that fits your next chapter." : "A personal approach to your skin.", featureTitle: seed.featureTitle, featureText: "Your goals, relevant health information and individual suitability shape the conversation. Ask about preparation, risks, current fees and aftercare before deciding to proceed.", featureItems: [...seed.featureItems], contactTitle: "Let’s start with your questions.", contactText: "Tell us what you would like to explore and how we can reach you. We will discuss current availability and the next step. Sending an enquiry does not confirm an appointment.", seoTitle: `${seed.brand} | Personal Skin Consultations`, seoDescription: `${seed.intro} Explore our approach and request a consultation.`.slice(0, 320).trim() });
+  doc.offerings = seed.serviceTitles.map((title, index) => ({ title, slug: ["consultation", "skin-care", "personal-care", "care-review"][index], description: seed.serviceCopy[index], image: `/template-photos/african/${["doctor-team", "spa-mask", "spa-treatment", "spa-care"][index]}.jpg`, benefits: ["Your questions discussed", "Individual suitability considered", "Costs and next steps explained"], preparation: "Tell your practitioner about sensitivities, medication and previous treatment. Follow the individual preparation and aftercare guidance you receive; do not rely on this website for medical advice." }));
+  doc.faqs = [
+    { question: "Do I need to choose a treatment before my first visit?", answer: "No. Start with a consultation if you would like help exploring your options. Tell the practitioner about your goals, routine and relevant health information so individual suitability can be discussed." },
+    { question: "How do I find out about prices?", answer: "Ask for the current consultation fee and a personal quote. Confirm what is included, any preparation or follow-up costs and the applicable booking terms before proceeding." },
+    { question: "Can you promise a particular result?", answer: "No specific result can be promised from information on a website. Outcomes, suitability and recovery vary. Discuss the potential benefits, limitations, alternatives and risks with your practitioner." },
+    { question: "What should I mention before an appointment?", answer: "Tell your practitioner about sensitivities, relevant medical conditions, medicines and previous procedures. Share private health information through the clinic’s agreed consultation process, not a public chat or general enquiry form." },
+    { question: "Does my enquiry confirm an appointment?", answer: "No. The team confirms availability, the service and appointment arrangements separately. Ask about current cancellation and rescheduling conditions before making a booking." },
+    { question: "What happens after a treatment?", answer: "Follow the individual aftercare instructions supplied by your practitioner. Ask who to contact if you have a concern and whether follow-up is recommended for the care you receive." },
+  ];
+  doc.gallery = [{ src: doc.heroImage, alt: "Editorial portrait illustrating personal care for African skin" }, { src: "/template-photos/african/portrait-elder.jpg", alt: "Mature African man in a portrait celebrating confidence at every age" }, { src: "/template-photos/african/spa-mask.jpg", alt: "African woman taking time for a gentle skin-care ritual" }, { src: "/template-photos/african/doctor-team.jpg", alt: "African healthcare professionals discussing a personal approach to care" }];
+  doc.beauty = { ...doc.beauty!, stylists: [], philosophy: [...seed.philosophy], hours: [{ day: "Consultations", hours: "By appointment · contact us for current availability" }], pages: [
+    ["", "Personal skin care", doc.intro], ["about", seed.aboutTitle, doc.aboutText], ["services", "Explore care options", doc.intro], ["gallery", "A considered care experience", "Explore editorial photography that illustrates our approach to personal care. These images are not before-and-after results."], ["faqs", "Questions before your visit", "Understand consultations, suitability, prices, booking arrangements and aftercare before choosing your next step."], ["book", "Request a consultation", doc.contactText], ["contact", "Contact the clinic", doc.contactText],
+  ].map(([path, title, description]) => ({ path, title: `${title} | ${seed.brand}`.slice(0, 100).trim(), description: description.slice(0, 320).trim() })) };
+  websiteTemplates.unshift({ id: seed.id, sourceId: seed.id, name: seed.name, kind: "website", category: "Beauty & Aesthetics", layout: "wellness", sectionOrder: ["offerings", "about", "feature", "gallery", "faq"], document: doc });
+}
+
 export const templatePageKind = (
   template: WebsiteTemplate,
 ): "website" | "landing" =>
@@ -4985,72 +5048,63 @@ export const templateLoginPath = (id: string) =>
   getWebsiteTemplate(id)
     ? `/login?template=${encodeURIComponent(id)}`
     : "/login";
-export function templateDraft(id: string, brandName?: string): WebsiteDocument {
-  const template = getWebsiteTemplate(id);
-  if (!template) throw new Error("Unknown website template.");
-  const document = JSON.parse(
-    JSON.stringify(template.document),
-  ) as WebsiteDocument;
-  if (brandName?.trim()) {
-    document.brandName = brandName.trim().slice(0, 120);
-    if (document.beauty && (
-      document.design === "medical" ||
-      document.beauty?.design === "bridal" ||
-      document.beauty?.design === "nail" ||
-      document.beauty?.design === "extensions" ||
-      document.beauty?.design === "tress" ||
-      document.beauty?.design === "tattoo"
-    )) {
-      document.beauty.pages = document.beauty.pages.map((page) => ({
-        ...page,
-        title: page.title
-          .replaceAll(template.document.brandName, document.brandName)
-          .slice(0, 100),
-        description: page.description
-          .replaceAll(template.document.brandName, document.brandName)
-          .slice(0, 320),
-      }));
-      document.seoDescription = document.seoDescription
-        ?.replaceAll(template.document.brandName, document.brandName)
-        .slice(0, 320);
-    }
-    if (document.design === "cosmetics" || document.design === "medical" || document.design === "coffee") {
-      document.seoDescription = document.seoDescription
-        ?.replaceAll(template.document.brandName, document.brandName)
-        .slice(0, 320);
-    }
-    if (document.design === "coffee")
-      document.aboutText = document.aboutText.replaceAll(template.document.brandName, document.brandName);
-    if (document.design === "legal" && document.legalVariant !== "family")
-      document.headline = document.brandName
-        .toUpperCase()
-        .replace(/\s&\s/, "\n& ");
-    document.seoTitle = (
-      document.design === "coffee"
-        ? `Coffee, beans & good company | ${document.brandName}`
-        : document.design === "medical"
-        ? `Personal skin consultations | ${document.brandName}`
-        : document.design === "legal"
-        ? `Considered counsel | ${document.brandName}`
-        : document.design === "cosmetics"
-          ? `Cosmetics & everyday beauty | ${document.brandName}`
-          : document.beauty?.design === "tattoo"
-            ? `Personal tattoo art | ${document.brandName}`
-            : document.beauty?.design === "bridal"
-              ? `Bridal makeup & hairstyling | ${document.brandName}`
-              : document.beauty?.design === "nail"
-                ? `Nail art & manicure care | ${document.brandName}`
-                : document.beauty?.design === "barber"
-                  ? `Precision cuts & beard care | ${document.brandName}`
-                  : document.beauty?.design === "atelier" ||
-                      document.beauty?.design === "spa"
-                    ? `Personal beauty rituals | ${document.brandName}`
-                    : document.beauty
-                      ? `Hair, with a personal touch | ${document.brandName}`
-                      : `${document.brandName} | ${template.name}`
-    ).slice(0, 100);
+/** Rebrand text and metadata without changing routes, image URLs or a customer's own content. */
+export function personalizeWebsiteDocument(source: WebsiteDocument, identity: WebsiteIdentity): WebsiteDocument {
+  const document = JSON.parse(JSON.stringify(source)) as WebsiteDocument;
+  const oldName = document.brandName;
+  const name = identity.brandName?.trim().slice(0, 120);
+  if (name && name !== oldName) {
+    const replacements = [[oldName, name], [oldName.toUpperCase(), name.toUpperCase()], [oldName.toLowerCase(), name.toLowerCase()]].filter(([from]) => Boolean(from));
+    const protectedKeys = new Set(["id", "slug", "path", "src", "url", "href", "heroImage", "aboutImage", "logoUrl", "email", "phone", "address", "design", "medicalVariant", "legalVariant", "reviews"]);
+    const visit = (value: unknown, key = ""): unknown => {
+      if (protectedKeys.has(key)) return value;
+      if (typeof value === "string") {
+        if (/^https?:|^\//.test(value)) return value;
+        const match = replacements.find(([from]) => value.includes(from));
+        return match ? value.replaceAll(match[0], match[1]) : value;
+      }
+      if (Array.isArray(value)) return value.map(entry => visit(entry, key));
+      if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([field, entry]) => [field, visit(entry, field)]));
+      return value;
+    };
+    Object.assign(document, visit(document));
+    document.brandName = name;
+    if (document.design === "legal" && document.legalVariant !== "family") document.headline = name.toUpperCase().replace(/\s&\s/, "\n& ");
+    if (document.seoTitle) document.seoTitle = document.seoTitle.slice(0, 100).trim();
+    if (document.seoDescription) document.seoDescription = document.seoDescription.slice(0, 320).trim();
+    if (document.beauty) document.beauty.pages = document.beauty.pages.map(page => ({ ...page, title: page.title.slice(0, 100).trim(), description: page.description.slice(0, 320).trim() }));
+  }
+  if (identity.logoUrl !== undefined) document.logoUrl = identity.logoUrl.trim();
+  const legacyContact = document.contactDetails ? {} : { email: document.beauty?.contact.email || "", phone: document.beauty?.contact.phone || "", address: document.beauty?.contact.address || "" };
+  const contact: WebsiteContactDetails = { ...legacyContact, ...document.contactDetails };
+  for (const key of ["email", "phone", "address", "city", "state"] as const) if (!contact[key]) delete contact[key];
+  let touched = false;
+  for (const key of ["email", "phone", "address", "city", "state"] as const) if (identity[key] !== undefined) {
+    touched = true;
+    const value = identity[key]!.trim();
+    if (value) contact[key] = value; else delete contact[key];
+  }
+  if (touched) {
+    if (Object.keys(contact).length) document.contactDetails = contact; else delete document.contactDetails;
+    if (document.beauty) document.beauty.contact = { ...document.beauty.contact, email: contact.email || "", phone: contact.phone || "", address: [contact.address, contact.city, contact.state].filter(Boolean).join(", ") };
   }
   return document;
+}
+
+/** New sites retain useful copy and photography; fictional people, reviews and sample prices do not become customer facts. */
+export function templateDraft(id: string, brandName?: string, identity: WebsiteIdentity = {}): WebsiteDocument {
+  const template = getWebsiteTemplate(id);
+  if (!template) throw new Error("Unknown website template.");
+  const document = JSON.parse(JSON.stringify(template.document)) as WebsiteDocument;
+  document.logoUrl = "";
+  document.reviews = [];
+  for (const offering of document.offerings) delete offering.price;
+  if (document.beauty) {
+    document.beauty.stylists = [];
+    document.beauty.contact = { phone: "", email: "", address: "", whatsapp: "", mapUrl: "" };
+    document.beauty.hours = [{ day: "Opening times", hours: "Contact us to confirm current availability" }];
+  }
+  return parseWebsiteDocument(personalizeWebsiteDocument(document, { ...identity, brandName: brandName?.trim() || identity.brandName }));
 }
 export function parseWebsiteDocument(raw: unknown): WebsiteDocument {
   if (!raw || typeof raw !== "object" || Array.isArray(raw))
@@ -5107,7 +5161,7 @@ export function parseWebsiteDocument(raw: unknown): WebsiteDocument {
       throw Error("Unsupported website design.");
     result.design = source.design;
     if (source.medicalVariant !== undefined) {
-      if (source.design !== "medical" || !["forest", "cinematic"].includes(String(source.medicalVariant)))
+      if (source.design !== "medical" || !["forest", "cinematic", "aurelia", "verve", "soma"].includes(String(source.medicalVariant)))
         throw Error("Unsupported medical website variant.");
       result.medicalVariant = source.medicalVariant;
     }
@@ -5210,6 +5264,20 @@ export function parseWebsiteDocument(raw: unknown): WebsiteDocument {
         throw new Error(`Please check ${key}.`);
       result[key] = source[key].trim();
     }
+  if (source.contactDetails !== undefined) {
+    if (!source.contactDetails || typeof source.contactDetails !== "object" || Array.isArray(source.contactDetails)) throw Error("Please check business contact details.");
+    const contact = source.contactDetails as Record<string, unknown>;
+    const checked: WebsiteContactDetails = {};
+    for (const [key, max] of Object.entries({ email: 254, phone: 40, address: 300, city: 100, state: 100 })) {
+      const value = contact[key];
+      if (value === undefined || value === "") continue;
+      if (typeof value !== "string" || value.length > max || /[\u0000-\u001f<>]/.test(value)) throw Error("Please check business contact details.");
+      if (key === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())) throw Error("Please check the business email.");
+      if (key === "phone" && !/^[+()\d .-]+$/.test(value)) throw Error("Please check the business phone.");
+      checked[key as keyof WebsiteContactDetails] = value.trim();
+    }
+    if (Object.keys(checked).length) result.contactDetails = checked;
+  }
   if (source.serviceAreas !== undefined) {
     if (
       !Array.isArray(source.serviceAreas) ||
@@ -5350,7 +5418,7 @@ export function parseWebsiteDocument(raw: unknown): WebsiteDocument {
       pages: values("pages", 40).map((v) => {
         const path = optionalText(v, "path", 120);
         if (
-          !/^(?:about|services(?:\/[a-z0-9-]+)?|notes\/[a-z0-9-]+|gallery|book|contact|aftercare|guest-spots(?:\/[a-z0-9-]+)?)?$/.test(
+          !/^(?:about|services(?:\/[a-z0-9-]+)?|notes\/[a-z0-9-]+|gallery|faqs|book|contact|aftercare|guest-spots(?:\/[a-z0-9-]+)?)?$/.test(
             path,
           )
         )
@@ -5482,6 +5550,7 @@ export function beautyPagePaths(doc: WebsiteDocument) {
         "services",
         ...doc.offerings.map((o, i) => "services/" + beautyServiceSlug(o, i)),
         "gallery",
+        ...(doc.design === "medical" && doc.beauty.pages.some(page => page.path === "faqs") ? ["faqs"] : []),
         "book",
         "contact",
         ...(doc.beauty.design === "spa"

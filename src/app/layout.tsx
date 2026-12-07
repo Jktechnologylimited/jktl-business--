@@ -4,6 +4,7 @@ import { LanguageProvider } from "@/components/i18n/LanguageProvider";
 import type { Metadata, Viewport } from "next";
 import { jetBrainsMono, ALL_SITE_FONT_VARIABLES } from "@/lib/fonts";
 import { AppBootstrap } from "@/components/app/app-bootstrap";
+import { PublicTemplateHelp } from "@/components/template-help/PublicTemplateHelp";
 import { Toaster } from "@/components/app/toaster";
 import "./globals.css";
 
@@ -62,6 +63,7 @@ export default function RootLayout({
       <body className="font-body antialiased">
         <LanguageProvider><FeatureBadgeProvider>
           <AppBootstrap />
+          <PublicTemplateHelp />
           {children}
           <Toaster />
           <InstallPrompt />

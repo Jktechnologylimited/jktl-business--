@@ -1,6 +1,7 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { getAdminSession } from "./admin-session";
+import type { AdminUser } from "./db/admin-auth";
 import {
   can,
   adminLandingPath,
@@ -20,11 +21,12 @@ import {
  */
 export async function guardAdminPage(
   capability: AdminCapability,
-): Promise<void> {
+): Promise<AdminUser> {
   const admin = await getAdminSession();
   if (!admin) redirect("/admin/login");
 
   if (!can(admin.role, capability, admin.permissions)) {
     redirect(adminLandingPath(admin.role, admin.permissions));
   }
+  return admin;
 }

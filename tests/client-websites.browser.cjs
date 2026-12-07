@@ -1,0 +1,561 @@
+// Actual React screens and template renderer; database, auth and email actions
+// are explicit test fixtures. No live accounts, emails or websites are created.
+/* eslint-disable @typescript-eslint/no-require-imports -- Standalone CommonJS browser harness uses the existing test runner convention. */
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const os = require("node:os");
+const http = require("node:http");
+const { chromium } = require("playwright");
+const root = path.resolve(__dirname, "..");
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "jktl-client-websites-ui-"));
+const file = (name, source) => {
+  const location = path.join(dir, name);
+  fs.writeFileSync(location, source);
+  return location;
+};
+const loader = file(
+  "typescript.cjs",
+  `const ts=require(${JSON.stringify(require.resolve("typescript"))});module.exports=source=>ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;`,
+);
+const styles = file(
+  "styles.cjs",
+  `module.exports=source=>source.replace('export default ___CSS_LOADER_EXPORT___;', 'const style=document.createElement("style");style.textContent=___CSS_LOADER_EXPORT___.toString();document.head.appendChild(style);export default ___CSS_LOADER_EXPORT___.locals;');`,
+);
+const cssLoader = file(
+  "css.cjs",
+  `const loader=require(${JSON.stringify(require.resolve("next/dist/build/webpack/loaders/css-loader/src"))}).default;module.exports=function(source){const options=this.getOptions(),context=Object.create(this);Object.defineProperties(context,{currentTraceSpan:{value:{traceChild:()=>({traceAsyncFn:fn=>fn(),setAttribute(){}})}},getOptions:{value:()=>({...options,postcss:async()=>({postcss:require(${JSON.stringify(require.resolve("postcss"))})})})}});return loader.call(context,source)};`,
+);
+const router = file(
+  "router.js",
+  `const update=()=>window.dispatchEvent(new Event('fixture-change'));export function useRouter(){return{push:href=>{window.lastRoute=href;history.pushState(null,'',href);update()},refresh:update}};`,
+);
+const link = file(
+  "link.js",
+  `import React from'react';import{useRouter}from'./router.js';export default function Link({children,prefetch,...props}){const router=useRouter();return React.createElement('a',{...props,onClick:event=>{if(!props.href.startsWith('/'))return;event.preventDefault();router.push(props.href)}},children)}`,
+);
+const store = file(
+  "store.js",
+  `export const useBusinessStore={getState:()=>({resumeServerSession:async()=>{window.sessionResumed=true;return{ok:true}},logout:async()=>{window.loggedOut=true}})};`,
+);
+const actions = file(
+  "actions.js",
+  `
+import{templateDraft}from ${JSON.stringify(path.join(root, "src/lib/website-templates.ts"))};
+export const draftId='10000000-0000-4000-8000-000000000001',siteId='10000000-0000-4000-8000-000000000002',token='a'.repeat(64),organizationId='10000000-0000-4000-8000-000000000003';
+export function reset(){window.fixture={draft:{id:draftId,business_name:'Cedar Health Clinic',owner_name:'Client Owner',owner_email:'client@example.test',phone:'',business_type:'general',preferred_subdomain:'cedar-health',template_id:'law-firm',document:templateDraft('law-firm','Cedar Health Clinic'),revision:0,state:'DRAFT',invite_delivery:'NOT_SENT',preview_active:false,preview_expires_at:null,invite_expires_at:null,organization_id:null,site_id:null},delivery:'ACCEPTED'};}
+const draft=()=>window.fixture.draft;
+export async function createClientWebsiteAction(input){window.createdInput=input;Object.assign(draft(),{business_name:input.businessName,owner_name:input.ownerName,owner_email:input.email,preferred_subdomain:input.subdomain,template_id:input.templateId,phone:input.phone,business_type:input.businessType,document:templateDraft(input.templateId,input.businessName,{logoUrl:input.logoUrl,email:input.businessEmail,phone:input.phone,address:input.address,city:input.city,state:input.state})});return{ok:true,id:draftId};}
+export async function saveClientWebsiteAction(id,revision,input,document){assertDraft(id,revision);Object.assign(draft(),{document,business_name:input.businessName,phone:input.phone,revision:revision+1});window.savedDocument=document;return{ok:true};}
+function assertDraft(id,revision){if(id!==draft().id||revision!==draft().revision)throw Error('Fixture version conflict');}
+export async function createClientPreviewAction(){draft().preview_active=true;draft().preview_expires_at='2026-12-13T13:00:00.000Z';return{ok:true,url:location.origin+'/website-preview/'+token};}
+export async function revokeClientPreviewAction(){draft().preview_active=false;return{ok:true};}
+export async function inviteClientWebsiteOwnerAction(id,revision){assertDraft(id,revision);const delivery=window.fixture.delivery;Object.assign(draft(),{state:delivery==='FAILED'?'DRAFT':'INVITED',invite_delivery:delivery,revision:revision+1,invite_expires_at:'2026-12-08T13:00:00.000Z'});return delivery==='FAILED'?{ok:false,error:'Email delivery failed. Check email settings and send the invitation again.'}:delivery==='UNKNOWN'?{ok:false,error:'Invitation delivery could not be confirmed. The client may have received it.'}:{ok:true};}
+export async function revokeClientWebsiteInvitationAction(){Object.assign(draft(),{state:'DRAFT',invite_delivery:'NOT_SENT',revision:draft().revision+1});return{ok:true};}
+export async function checkInvitedWebsiteAddressAction(token,slug){return{ok:true,available:slug!=='taken',suggestions:slug==='taken'?['cedar-health-online']:[],error:''};}
+export async function acceptClientWebsiteAction(token,input){window.acceptedInput=input;return{ok:true,href:'/business/website/template?site='+siteId,sessionReady:true};}
+`,
+);
+const entry = file(
+  "entry.tsx",
+  `
+import React,{useState,useEffect}from'react';import{createRoot}from'react-dom/client';
+import{ClientWebsiteStudio}from ${JSON.stringify(path.join(root, "src/components/client-websites/studio.tsx"))};
+import{SharedWebsitePreview}from ${JSON.stringify(path.join(root, "src/components/client-websites/shared-preview.tsx"))};
+import{ClientWebsiteInvitation}from ${JSON.stringify(path.join(root, "src/components/client-websites/invitation.tsx"))};
+import{reset,token,organizationId}from'./actions.js';reset();
+function Screen(){const[version,render]=useState(0);useEffect(()=>{const listener=()=>render(x=>x+1);window.addEventListener('fixture-change',listener);return()=>window.removeEventListener('fixture-change',listener)},[]);const params=new URLSearchParams(location.search),mode=params.get('view'),draft=window.fixture.draft,account=params.get('account');
+if(location.pathname.startsWith('/business/website/template'))return <h1>Website editor fixture</h1>;
+if(mode==='preview'||location.pathname.startsWith('/website-preview/'))return <SharedWebsitePreview name={draft.business_name} templateId={draft.template_id} document={draft.document}/>;
+if(mode==='invitation')return <main className="mx-auto max-w-2xl px-5 py-10"><ClientWebsiteInvitation token={token} name={draft.business_name} email={draft.owner_email} subdomain="cedar-health" accountExists={Boolean(account)} expiresAt="2026-12-08T13:00:00.000Z" account={account==='owner'?{email:draft.owner_email,currentOrganization:organizationId,organizations:[{id:organizationId,name:'Existing business'}]}:account==='wrong'?{email:'other@example.test',currentOrganization:organizationId,organizations:[]}:null}/></main>;
+return <main className="mx-auto max-w-6xl px-4 py-6"><h1 className="mb-5 text-2xl font-semibold">Client websites</h1><ClientWebsiteStudio key={params.has('new')?'new':'edit'} drafts={params.has('new')?[]:[draft]} draft={params.has('new')?null:draft} create={params.has('new')}/></main>;}
+createRoot(document.getElementById('app')).render(<Screen/>);`,
+);
+
+require("next/dist/compiled/webpack/webpack").webpack(
+  {
+    mode: "development",
+    entry,
+    output: { path: dir, filename: "bundle.js" },
+    module: {
+      rules: [
+        { test: /\.(tsx?|jsx)$/, exclude: /node_modules/, use: loader },
+        {
+          test: /\.module\.css$/,
+          use: [
+            styles,
+            {
+              loader: cssLoader,
+              options: {
+                esModule: true,
+                url: false,
+                import: false,
+                modules: {
+                  getLocalIdent: (context, _template, name) =>
+                    "fixture_" +
+                    path.basename(context.resourcePath).replace(/\W/g, "_") +
+                    "_" +
+                    name,
+                  namedExport: false,
+                },
+              },
+            },
+          ],
+        },
+      ],
+    },
+    resolve: {
+      extensions: [".tsx", ".ts", ".js", ".json"],
+      modules: [path.join(root, "node_modules"), "node_modules"],
+      alias: {
+        "next/link": link,
+        "next/navigation": router,
+        "@/lib/store": store,
+        "@/lib/actions/client-website-actions": actions,
+        "@": path.join(root, "src"),
+      },
+    },
+    devtool: false,
+  },
+  (error, stats) => {
+    if (error || stats.hasErrors()) {
+      console.error(error || stats.toString({ all: false, errors: true }));
+      process.exitCode = 1;
+      return;
+    }
+    const css = fs
+      .readdirSync(path.join(root, ".next/static/chunks"))
+      .filter((f) => f.endsWith(".css"))
+      .map((f) =>
+        fs.readFileSync(path.join(root, ".next/static/chunks", f), "utf8"),
+      )
+      .join("\n");
+    const html =
+      '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' +
+      css +
+      '</style><style>body{font-family:"Arial",sans-serif}</style></head><body><div id="app"></div><script src="/bundle.js"></script></body></html>';
+    const server = http.createServer((req, res) => {
+      const requestPath = new URL(req.url, "http://fixture.local").pathname;
+      if (
+        /^\/[\w-]+(?:\.bundle)?\.js$/.test(requestPath) &&
+        fs.existsSync(path.join(dir, path.basename(requestPath)))
+      ) {
+        res.setHeader("Content-Type", "text/javascript");
+        res.end(fs.readFileSync(path.join(dir, path.basename(requestPath))));
+        return;
+      }
+      if (requestPath.startsWith("/template-photos/")) {
+        const photo = path.resolve(root, "public", "." + requestPath);
+        if (
+          photo.startsWith(path.join(root, "public") + path.sep) &&
+          fs.existsSync(photo)
+        ) {
+          res.setHeader("Content-Type", "image/jpeg");
+          res.end(fs.readFileSync(photo));
+          return;
+        }
+      }
+      if (/\.(png|jpe?g|woff2?|ttf)$/.test(requestPath)) {
+        res.statusCode = 404;
+        res.end();
+        return;
+      }
+      res.setHeader("Content-Type", "text/html;charset=utf-8");
+      res.end(html);
+    });
+    server.listen(0, "127.0.0.1", async () => {
+      let browser;
+      try {
+        browser = await chromium.launch({
+          executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium",
+          args: ["--no-sandbox"],
+        });
+        const base = "http://127.0.0.1:" + server.address().port;
+        for (const width of [1440, 390, 320]) {
+          const page = await browser.newPage({
+              viewport: { width, height: 900 },
+              reducedMotion: "reduce",
+            }),
+            errors = [];
+          page.setDefaultTimeout(12000);
+          page.on("pageerror", (error) => errors.push(error.message));
+          page.on("dialog", (dialog) => dialog.accept());
+          await page.route("**/*", (route) =>
+            route.request().url().startsWith(base)
+              ? route.continue()
+              : route.abort(),
+          );
+          await page.goto(base + "/admin/client-websites?new=1");
+          await page
+            .getByLabel("Business name", { exact: true })
+            .fill("Cedar Health Clinic");
+          await page
+            .getByLabel("Client owner’s name", { exact: true })
+            .fill("Client Owner");
+          await page
+            .getByLabel("Client owner’s email", { exact: true })
+            .fill("client@example.test");
+          await page.getByLabel("Public business email (optional)", { exact: true }).fill("hello@cedar.example.test");
+          await page.getByLabel("Public business phone (optional)", { exact: true }).fill("+2348000000000");
+          await page.getByLabel("Street address (optional)", { exact: true }).fill("12 Test Road");
+          await page.getByLabel("City (optional)", { exact: true }).fill("Lagos");
+          await page.getByLabel("State or region (optional)", { exact: true }).fill("Lagos State");
+          await page
+            .getByRole("combobox", { name: /JKTL template/ })
+            .selectOption("law-firm");
+          await page
+            .getByRole("button", { name: "Create draft & start editing" })
+            .click();
+          await page
+            .getByRole("heading", { name: "Cedar Health Clinic", exact: true })
+            .waitFor();
+          assert.equal(
+            await page.evaluate(() => window.createdInput.templateId),
+            "law-firm",
+          );
+          await page.frameLocator("iframe").locator("h1").waitFor();
+          assert.equal(await page.evaluate(() => window.fixture.draft.document.contactDetails.email), "hello@cedar.example.test");
+          assert.equal(await page.evaluate(() => JSON.stringify(window.fixture.draft.document).includes("client@example.test")), false);
+          await page
+            .locator("summary")
+            .filter({ hasText: "Edit website content" })
+            .click();
+          await page
+            .getByLabel("Home headline", { exact: true })
+            .fill("Personal care, prepared for you.");
+          await page.getByRole("button", { name: "2. Share preview" }).click();
+          assert.equal(
+            await page
+              .getByRole("button", { name: "Create preview link", exact: true })
+              .isDisabled(),
+            true,
+          );
+          await page
+            .getByRole("button", { name: "1. Build & preview" })
+            .click();
+          await page
+            .getByRole("button", { name: "Save draft", exact: true })
+            .click();
+          await page
+            .getByRole("status")
+            .filter({ hasText: "Website draft saved." })
+            .waitFor();
+          assert.equal(
+            await page.evaluate(() => window.savedDocument.headline),
+            "Personal care, prepared for you.",
+          );
+          await page
+            .locator("summary")
+            .filter({ hasText: "Edit website content" })
+            .click();
+          await page.screenshot({
+            path: path.join(dir, `owner-${width}.png`),
+            fullPage: false,
+          });
+          await page.getByRole("button", { name: "2. Share preview" }).click();
+          await page
+            .getByRole("button", { name: "Create preview link", exact: true })
+            .click();
+          await page.getByLabel("View-only preview URL").waitFor();
+          assert.match(
+            await page.getByLabel("View-only preview URL").inputValue(),
+            /\/website-preview\/a{64}$/,
+          );
+          await page
+            .getByRole("button", { name: "Revoke preview link", exact: true })
+            .click();
+          await page
+            .getByRole("status")
+            .filter({ hasText: "Preview link revoked." })
+            .waitFor();
+          assert.equal(
+            await page.getByLabel("View-only preview URL").count(),
+            0,
+          );
+          await page.getByRole("button", { name: "3. Hand over" }).click();
+          await page.evaluate(() => (window.fixture.delivery = "FAILED"));
+          await page
+            .getByRole("button", { name: "Send owner invitation", exact: true })
+            .click();
+          await page
+            .getByRole("alert")
+            .filter({ hasText: "Email delivery failed." })
+            .waitFor();
+          assert.equal(
+            await page
+              .getByRole("button", {
+                name: "Send owner invitation",
+                exact: true,
+              })
+              .isEnabled(),
+            true,
+          );
+          await page.evaluate(() => (window.fixture.delivery = "UNKNOWN"));
+          await page
+            .getByRole("button", { name: "Send owner invitation", exact: true })
+            .click();
+          await page
+            .getByRole("button", { name: "Revoke invitation & unlock draft" })
+            .waitFor();
+          assert.equal(
+            await page
+              .getByRole("button", {
+                name: "Send owner invitation",
+                exact: true,
+              })
+              .count(),
+            0,
+          );
+          await page
+            .getByRole("button", { name: "Revoke invitation & unlock draft" })
+            .click();
+          await page.evaluate(() => (window.fixture.delivery = "ACCEPTED"));
+          await page
+            .getByRole("button", { name: "Send owner invitation", exact: true })
+            .click();
+          await page
+            .getByText(
+              "The email provider accepted the invitation for delivery.",
+              { exact: false },
+            )
+            .waitFor();
+          await page.screenshot({
+            path: path.join(dir, `handover-${width}.png`),
+            fullPage: true,
+          });
+          await page
+            .getByRole("button", { name: "1. Build & preview" })
+            .click();
+          await page
+            .locator("summary")
+            .filter({ hasText: "Edit website content" })
+            .click();
+          assert.equal(
+            await page
+              .getByLabel("Home headline", { exact: true })
+              .isDisabled(),
+            true,
+          );
+          assert.equal(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+            true,
+          );
+
+          await page.goto(base + "/?view=preview");
+          const frame = page.frameLocator("iframe");
+          await frame.locator("h1").waitFor();
+          assert.equal(
+            await page.locator("iframe").getAttribute("sandbox"),
+            "allow-same-origin",
+          );
+          const internal = frame.locator(
+            'a[href="/template-canvas/law-firm/about"]',
+          );
+          const originalHeading = await frame.locator("h1").innerText();
+          await internal.last().click({ force: true });
+          await page.waitForFunction(
+            (original) =>
+              document
+                .querySelector("iframe")
+                .contentDocument.querySelector("h1")?.textContent !== original,
+            originalHeading,
+          );
+          assert.equal(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+            true,
+          );
+          if (width >= 768) {
+            await page
+              .getByRole("button", {
+                name: "mobile editor preview",
+                exact: true,
+              })
+              .click();
+            assert.equal(
+              await page
+                .getByRole("button", {
+                  name: "mobile editor preview",
+                  exact: true,
+                })
+                .getAttribute("aria-pressed"),
+              "true",
+            );
+          }
+          await page.screenshot({
+            path: path.join(dir, `preview-${width}.png`),
+            fullPage: false,
+          });
+          const before = page.url();
+          await frame
+            .locator('a[href*="/login"]')
+            .first()
+            .evaluate((link) => link.click());
+          assert.equal(page.url(), before);
+          const iframeUrl = await page
+            .locator("iframe")
+            .evaluate((frame) => frame.contentWindow.location.href);
+          const blocked = await page.locator("iframe").evaluate((frame) => {
+            const doc = frame.contentDocument,
+              root = doc.body.firstElementChild;
+            return [
+              "https://example.test/pay",
+              "/template-canvas/law-firm/../../login",
+              "/\\\\example.test/template-canvas/law-firm",
+            ].map((href) => {
+              const anchor = doc.createElement("a");
+              anchor.href = href;
+              root.appendChild(anchor);
+              const click = new frame.contentWindow.MouseEvent("click", {
+                bubbles: true,
+                cancelable: true,
+              });
+              anchor.dispatchEvent(click);
+              anchor.remove();
+              return click.defaultPrevented;
+            });
+          });
+          assert.deepEqual(blocked, [true, true, true]);
+          assert.equal(
+            await page
+              .locator("iframe")
+              .evaluate((frame) => frame.contentWindow.location.href),
+            iframeUrl,
+          );
+          const submitted = await page.locator("iframe").evaluate((frame) => {
+            const doc = frame.contentDocument,
+              form = doc.createElement("form");
+            let reachedForm = false;
+            form.addEventListener("submit", () => {
+              reachedForm = true;
+            });
+            doc.body.firstElementChild.appendChild(form);
+            const event = new frame.contentWindow.Event("submit", {
+              bubbles: true,
+              cancelable: true,
+            });
+            form.dispatchEvent(event);
+            form.remove();
+            return { prevented: event.defaultPrevented, reachedForm };
+          });
+          assert.deepEqual(submitted, { prevented: true, reachedForm: false });
+
+          await page.goto(base + "/?view=invitation");
+          await page
+            .getByLabel("Choose your password", { exact: true })
+            .fill("ClientPassword123!");
+          await page
+            .getByRole("button", { name: "Show password", exact: true })
+            .first()
+            .click();
+          assert.equal(
+            await page
+              .getByLabel("Choose your password", { exact: true })
+              .getAttribute("type"),
+            "text",
+          );
+          await page
+            .getByLabel("Confirm your password", { exact: true })
+            .fill("ClientPassword123!");
+          await page
+            .getByRole("textbox", { name: "Website address", exact: true })
+            .fill("taken");
+          await page
+            .getByRole("button", { name: "Check address", exact: true })
+            .click();
+          await page
+            .getByRole("button", { name: "cedar-health-online", exact: true })
+            .click();
+          await page.getByRole("checkbox").check();
+          assert.equal(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+            true,
+          );
+          await page.screenshot({
+            path: path.join(dir, `invitation-${width}.png`),
+            fullPage: true,
+          });
+          await page
+            .getByRole("button", { name: "Create my account & accept website" })
+            .click();
+          await page
+            .getByRole("heading", { name: "Website editor fixture" })
+            .waitFor();
+          assert.equal(await page.evaluate(() => window.sessionResumed), true);
+          assert.equal(
+            await page.evaluate(() => window.acceptedInput.subdomain),
+            "cedar-health-online",
+          );
+          await page.goto(base + "/?view=invitation&account=signed-out");
+          assert.equal(
+            await page
+              .getByRole("link", { name: "Sign in to accept" })
+              .getAttribute("href"),
+            "/login?next=website-invite&invite=" + "a".repeat(64),
+          );
+          assert.equal(
+            await page
+              .getByLabel("Choose your password", { exact: true })
+              .count(),
+            0,
+          );
+          await page.goto(base + "/?view=invitation&account=wrong");
+          await page
+            .getByRole("button", { name: "Use a different account" })
+            .click();
+          await page.waitForFunction(() => window.loggedOut === true);
+          assert.equal(await page.evaluate(() => window.loggedOut), true);
+          assert.match(
+            await page.evaluate(() => window.lastRoute),
+            /next=website-invite&invite=a{64}/,
+          );
+          await page.goto(base + "/?view=invitation&account=owner");
+          await page
+            .getByLabel("Add the website to", { exact: false })
+            .selectOption("10000000-0000-4000-8000-000000000003");
+          await page.getByRole("checkbox").check();
+          await page
+            .getByRole("button", { name: "Accept my website", exact: true })
+            .click();
+          await page
+            .getByRole("heading", { name: "Website editor fixture" })
+            .waitFor();
+          assert.equal(
+            await page.evaluate(() => window.acceptedInput.password),
+            undefined,
+          );
+          assert.equal(
+            await page.evaluate(() => window.acceptedInput.organizationId),
+            "10000000-0000-4000-8000-000000000003",
+          );
+          assert.deepEqual(errors, []);
+          console.log(
+            JSON.stringify({
+              width,
+              create: "pass",
+              save: "pass",
+              preview: "navigation and no account access",
+              delivery: "failed, unknown, accepted and revoke passed",
+              handover: "new and existing accounts passed",
+              overflow: false,
+              pageErrors: errors,
+            }),
+          );
+          await page.close();
+        }
+        console.log("Browser fixture screenshots: " + dir);
+      } catch (error) {
+        console.error(error);
+        process.exitCode = 1;
+      } finally {
+        await browser?.close();
+        server.close();
+      }
+    });
+  },
+);

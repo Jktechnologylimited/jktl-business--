@@ -269,7 +269,7 @@ export async function listProspects(filters: ProspectFilters = {}): Promise<Pros
     LEFT JOIN LATERAL (
       SELECT sent_at FROM prospect_outreach WHERE prospect_id = p.id ORDER BY sent_at DESC LIMIT 1
     ) o ON true
-    WHERE (${status}::text IS NULL OR p.status = ${status})
+    WHERE COALESCE(p.raw->>'jktl_sales_engine','')<>'true' AND (${status}::text IS NULL OR p.status = ${status})
       AND (${websiteStatus}::text IS NULL OR p.website_status = ${websiteStatus})
       AND (${niche}::text IS NULL OR p.niche = ${niche})
       AND (${city}::text IS NULL OR p.city ILIKE ${city ? `%${city}%` : null})
@@ -292,7 +292,7 @@ export async function getProspect(id: string): Promise<Prospect | null> {
     LEFT JOIN LATERAL (
       SELECT sent_at FROM prospect_outreach WHERE prospect_id = p.id ORDER BY sent_at DESC LIMIT 1
     ) o ON true
-    WHERE p.id = ${id}
+    WHERE p.id = ${id} AND COALESCE(p.raw->>'jktl_sales_engine','')<>'true'
   `;
   return rows[0] ? mapProspect(rows[0]) : null;
 }
@@ -301,7 +301,7 @@ export async function listProspectsNeedingAudit(limit = 25): Promise<Prospect[]>
   const sql = getSql();
   const rows = await sql`
     SELECT * FROM prospects
-    WHERE website_status = 'unaudited' AND suppressed = false
+    WHERE website_status = 'unaudited' AND suppressed = false AND COALESCE(raw->>'jktl_sales_engine','')<>'true'
     ORDER BY created_at ASC LIMIT ${limit}
   `;
   return rows.map(mapProspect);
@@ -457,7 +457,7 @@ export async function listOutreachCandidates(limit = 25): Promise<Prospect[]> {
   const sql = getSql();
   const rows = await sql`
     SELECT * FROM prospects
-    WHERE suppressed = false
+    WHERE suppressed = false AND COALESCE(raw->>'jktl_sales_engine','')<>'true'
       AND email <> ''
       AND status IN ('qualified', 'site_built')
       AND site_built_at IS NOT NULL
@@ -620,7 +620,7 @@ export async function getProspectStats(): Promise<ProspectStats> {
         COUNT(*) FILTER (WHERE consent_at IS NULL AND upper(country) IN ('ZA','EG','MA','KE','GH'))::int AS needs_consent,
         COUNT(*) FILTER (WHERE upper(country) NOT IN (SELECT upper(country_code) FROM outreach_country_rules)
                             OR upper(country) IN (SELECT upper(country_code) FROM outreach_country_rules WHERE rule IN ('blocked','review_required')))::int AS blocked_by_country
-      FROM prospects
+      FROM prospects WHERE COALESCE(raw->>'jktl_sales_engine','')<>'true'
     `,
     countSentToday(),
     getOutreachSettings(),
@@ -700,7 +700,7 @@ export async function enrolInSequence(prospectIds: string[]): Promise<number> {
       AND email <> ''
       AND email_status <> 'invalid'
       AND site_subdomain <> ''
-      AND existing_client = false
+      AND existing_client = false AND COALESCE(raw->>'jktl_sales_engine','')<>'true'
       AND status IN ('qualified', 'site_built')
     RETURNING id
   `;
@@ -742,7 +742,7 @@ export async function listDueSequenceSends(limit = 25): Promise<SequenceCandidat
       -- Existing JKTL clients have their own onboarding email. Sending them
       -- "I built you a website" when they paid us for one would be the most
       -- damaging email this system could produce.
-      AND p.existing_client = false
+      AND p.existing_client = false AND COALESCE(p.raw->>'jktl_sales_engine','')<>'true'
     ORDER BY p.next_outreach_at ASC
     LIMIT ${bounded}
   `;
