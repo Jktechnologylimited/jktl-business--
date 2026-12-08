@@ -6,7 +6,7 @@ lines only. It neither selects nor displays assigned people's names.
 
 ```mermaid
 flowchart TD
-  Founder[Founder] --> Associate[Executive Associate]
+  Owner[Owner] --> Associate[Executive Associate]
   Associate --> Support[Customer Success & Support]
   Associate --> Growth[Growth & Gaming]
   Associate --> Partners[Affiliate & Partner Operations]
@@ -15,7 +15,7 @@ flowchart TD
 
 | Function | Responsibility |
 | --- | --- |
-| Founder | Direction, financial decisions and final approvals |
+| Owner | Direction, financial decisions and final approvals |
 | Executive Associate | Daily coordination, follow-up, reporting and escalation |
 | Customer Success & Support | Onboarding, website setup, issues, renewals follow-up and retention |
 | Growth & Gaming | Marketing, acquisition, games engagement and community |
@@ -24,7 +24,7 @@ flowchart TD
 
 Daily, each function reports priorities, progress and blockers to the Executive
 Associate. Weekly, the Executive Associate consolidates an update and decisions
-needed from the Founder. Monthly, the Founder reviews performance and agrees
+needed from the Owner. Monthly, the Owner reviews performance and agrees
 the next priorities.
 
 Reporting lines do not assign account access. All recognized Team roles may view

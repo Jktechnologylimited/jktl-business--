@@ -45,7 +45,7 @@ export function TeamOrganogram() {
           JKTL team structure
         </h2>
         <p className="mt-2 text-sm text-ink-muted">
-          Four functions coordinate through the Executive Associate, who reports to the Founder.
+          Four functions coordinate through the Executive Associate, who reports to the owner.
         </p>
       </div>
       <div className="mx-auto max-w-md rounded-xl border border-primary/40 bg-primary/5 p-5 text-center">
@@ -53,7 +53,7 @@ export function TeamOrganogram() {
           className="mx-auto mb-2 size-6 text-primary"
           aria-hidden="true"
         />
-        <h3 className="font-semibold text-ink">Founder</h3>
+        <h3 className="font-semibold text-ink">Owner</h3>
         <p className="mt-2 text-xs leading-6 text-ink-muted">
           Company direction, financial decisions and final approvals.
         </p>
@@ -66,7 +66,7 @@ export function TeamOrganogram() {
         />
         <h3 className="font-semibold text-ink">Executive Associate</h3>
         <p className="text-sm text-ink-muted">
-          Reports to the Founder
+          Reports to the owner
         </p>
         <p className="mt-2 text-xs leading-6 text-ink-muted">
           Daily coordination, team follow-up, operational reporting and
@@ -98,11 +98,11 @@ export function TeamOrganogram() {
           },
           {
             title: "Weekly",
-            text: "The Executive Associate consolidates progress, customer issues and decisions needed from the Founder.",
+            text: "The Executive Associate consolidates progress, customer issues and decisions needed from the owner.",
           },
           {
             title: "Monthly",
-            text: "The Founder reviews performance and sets priorities with the team.",
+            text: "The owner reviews performance and sets priorities with the team.",
           },
         ].map((item) => (
           <div key={item.title}>

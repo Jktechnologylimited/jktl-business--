@@ -111,7 +111,7 @@ export async function prepareSalesMessageAction(id: string, kind: MessageKind, u
 export async function recordSalesContactAction(id: string, _kind: MessageKind, _text: string, attemptId?: string) {
   try {
     const actor = await operator("contact");
-    if (!attemptId) throw Error("Contact is permitted only through the reviewed Founder queue reservation.");
+    if (!attemptId) throw Error("Contact is permitted only through the reviewed outreach queue reservation.");
     await outreach.completeOutreach(query, actor.id, id, attemptId);
     refresh(); return { ok: true as const };
   } catch (e) { return fail(e); }
@@ -141,7 +141,7 @@ export async function closeUnusedSalesOrderAction(id: string) {
 export async function reconcileSalesPaymentAction(id: string) {
   try {
     const actor = await operator("reconcile", 20);
-    if (!(await query(`SELECT s.prospect_id FROM sales_leads s WHERE s.prospect_id=$1 AND ${assignedFounder("$2")}`, [uuid(id), actor.id]))[0]) throw Error("This lead is not assigned to you in the Founder queue.");
+    if (!(await query(`SELECT s.prospect_id FROM sales_leads s WHERE s.prospect_id=$1 AND ${assignedFounder("$2")}`, [uuid(id), actor.id]))[0]) throw Error("This lead is not assigned to you in the outreach queue.");
     const lead = await store.getLead(query, id);
     if (!lead?.order_public_id) throw Error("Create an order first.");
     const order = await confirmOrder(lead.order_public_id);

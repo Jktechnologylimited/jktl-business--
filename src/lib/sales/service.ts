@@ -71,7 +71,7 @@ export async function detail(id: string, actor: string) {
 }
 export async function approveOwner(actor: string, id: string, version: number, input: { name: string; email: string; evidence: string; approved: boolean }) {
   const lead = await getLead(query, id);
-  if (!(await query(`SELECT s.prospect_id FROM sales_leads s WHERE s.prospect_id=$1 AND ${assignedFounder("$2")} AND s.outreach_status IN('contacted','interested','payment_pending')`, [id, actor]))[0]) throw Error("Review and assign this lead in the Founder queue, then record outreach before handover.");
+  if (!(await query(`SELECT s.prospect_id FROM sales_leads s WHERE s.prospect_id=$1 AND ${assignedFounder("$2")} AND s.outreach_status IN('contacted','interested','payment_pending')`, [id, actor]))[0]) throw Error("Review and assign this lead in the outreach queue, then record outreach before handover.");
   if (!lead || lead.suppressed || lead.consent !== "granted" || !lead.contact_verified) throw Error("Confirm contact permission and verified business details first.");
   if (input.approved !== true) throw Error("Review and approve the demonstration's services, photographs and factual details before handover.");
   const name = clean(input.name, "the authorized owner's name", 120, true), ownerEmail = email(input.email, true), evidence = clean(input.evidence, "ownership confirmation", 1000, true, true);

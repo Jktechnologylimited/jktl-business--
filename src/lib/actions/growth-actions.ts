@@ -158,7 +158,7 @@ export async function updateGrowthLeadAction(f: FormData) {
     throw Error(
       "Choose a supported outreach status. Paid conversions come from verified payments.",
     );
-  if (a.role !== "owner" && ["contacted", "replied"].includes(status)) throw Error("Use the Sales Engine to prepare this lead. The Founder records external outreach.");
+  if (a.role !== "owner" && ["contacted", "replied"].includes(status)) throw Error("Use the Sales Engine to prepare this lead. The owner records external outreach.");
   const note = redact(field(f, "note"));
   const rows = await query(
     `WITH changed AS(UPDATE prospects SET status=$3 WHERE id=$1 AND(assigned_staff_id=$2 OR $4=true) AND suppressed=false AND COALESCE(raw->>'jktl_sales_engine','')<>'true' RETURNING id) INSERT INTO distribution_audit(actor_id,event,detail) SELECT $2,'GROWTH_OUTREACH_RECORDED',jsonb_build_object('target',id,'status',$3::text,'note',$5::text) FROM changed RETURNING id`,

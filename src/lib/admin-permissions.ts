@@ -198,7 +198,7 @@ export const ROLE_LABEL: Record<AdminRole, string> = {
 
 export const ROLE_DESCRIPTION: Record<AdminRole, string> = {
   executive_associate:
-    "Coordinate operations, support, communications and reports. Review prepared sales leads and assign outreach to the Founder. No external sales outreach, payouts, financial changes, credentials or team management.",
+    "Coordinate operations, support, communications and reports. Review prepared sales leads and assign outreach to the owner. No external sales outreach, payouts, financial changes, credentials or team management.",
   growth_gaming_lead:
     "Marketing execution, customer acquisition, affiliate and partner growth, community engagement, and approved JKTL Games content. No financial, infrastructure or team management authority.",
   support:
@@ -355,7 +355,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
     label: "Sales Engine",
     capability: "view_sales_workspace",
   },
-  { href: "/admin/prospects/outreach", label: "Founder Outreach Queue", capability: "view_sales_workspace" },
+  { href: "/admin/prospects/outreach", label: "Outreach Queue", capability: "view_sales_workspace" },
   {
     href: "/admin/broadcasts",
     label: "Broadcasts",

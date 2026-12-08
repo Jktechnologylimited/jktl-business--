@@ -9,7 +9,7 @@ const knowledge=load('src/lib/support/knowledge.ts',{'@/lib/knowledge/additions'
 test('organogram contains six roles and reporting lines without fetching or rendering people',async()=>{
  const chart=load('src/components/admin/team-organogram.tsx');
  const html=renderToStaticMarkup(createElement(chart.TeamOrganogram,{members:[{name:'Private Person',role:'support'}]}));
- for(const role of ['Founder','Executive Associate','Customer Success &amp; Support','Growth &amp; Gaming','Affiliate &amp; Partner Operations','Editorial &amp; Communications'])assert.ok(html.includes(role),role);
+ for(const role of ['Owner','Executive Associate','Customer Success &amp; Support','Growth &amp; Gaming','Affiliate &amp; Partner Operations','Editorial &amp; Communications'])assert.ok(html.includes(role),role);
  assert.doesNotMatch(html,/John|Beke|Private Person|Active role accounts/i);
  let guards=0,reads=0;
  const page=load('src/app/admin/(command)/team/structure/page.tsx',{

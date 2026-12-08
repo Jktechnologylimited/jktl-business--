@@ -57,8 +57,8 @@ export async function updateLead(q: Query, actor: string, id: string, version: n
 }) {
   const previous = await getLead(q, id);
   if (!previous) throw Error("This sales lead is unavailable.");
-  if (data.stage !== previous.stage && !["new", "qualified", "demo_generated", "not_interested"].includes(data.stage)) throw Error("Use the Founder queue to record outreach and conversation outcomes.");
-  if (data.assignedTo && data.assignedTo !== previous.assigned_to) throw Error("Use review approval to assign outreach to an active Founder.");
+  if (data.stage !== previous.stage && !["new", "qualified", "demo_generated", "not_interested"].includes(data.stage)) throw Error("Use the outreach queue to record outreach and conversation outcomes.");
+  if (data.assignedTo && data.assignedTo !== previous.assigned_to) throw Error("Use review approval to assign outreach to an active owner.");
   const lead = validateLead(data.identity), requirements = {
     appointments: data.requirements?.appointments === true, payments: data.requirements?.payments === true,
     chatbot: data.requirements?.chatbot === true, active: data.requirements?.active === true,
@@ -115,11 +115,11 @@ export async function addEvent(q: Query, actor: string | null, id: string, kind:
 }
 export async function recordContact(_q: Query, _actor: string, _lead: LeadRow, _kind: string, _text: string) {
   void [_q, _actor, _lead, _kind, _text];
-  throw Error("Contact is permitted only through the reviewed Founder queue reservation.");
+  throw Error("Contact is permitted only through the reviewed outreach queue reservation.");
 }
 export async function issueOrder(q: Query, actor: string, lead: LeadRow, plan: string) {
   if (!lead.ownership_verified_at || !lead.demo_approved_at || !lead.handover_draft_id || lead.consent !== "granted" || lead.suppressed) throw Error("Confirm the owner, contact permission and approved demonstration before creating a payment link.");
-  if (!(await q(`SELECT s.prospect_id FROM sales_leads s WHERE s.prospect_id=$1 AND ${assignedFounder("$2")} AND s.outreach_status IN('contacted','interested','payment_pending')`, [lead.id, actor]))[0]) throw Error("Review and assign this lead in the Founder queue, then record outreach before preparing payment.");
+  if (!(await q(`SELECT s.prospect_id FROM sales_leads s WHERE s.prospect_id=$1 AND ${assignedFounder("$2")} AND s.outreach_status IN('contacted','interested','payment_pending')`, [lead.id, actor]))[0]) throw Error("Review and assign this lead in the outreach queue, then record outreach before preparing payment.");
   const quote = websitePlanQuote(plan, "yearly");
   if (quote.planId === "free") throw Error("The free plan does not need a payment link.");
   const existingPaid = await q(`SELECT 1 FROM users u JOIN organization_members m ON m.user_id=u.id AND m.active=true AND m.role='owner' WHERE lower(u.email)=$1 AND (EXISTS(SELECT 1 FROM website_plan_subscriptions w WHERE w.organization_id=m.organization_id AND (w.period_end>now() OR (w.cancel_at_period_end=false AND w.status IN('active','past_due')))) OR EXISTS(SELECT 1 FROM infrastructure_accounts i WHERE i.organization_id=m.organization_id AND i.subscription_status IN('active','past_due'))) LIMIT 1`, [lead.owner_email]);

@@ -156,7 +156,7 @@ export function TycoonGame({ returnTo }: { returnTo?: "main" | "games" }) {
       <div className={styles.founder}>
         <span aria-hidden="true"><UserRound size={24} aria-hidden="true" /></span>
         <div>
-          <strong>{signedIn ? "JKTL founder" : "Guest founder"}</strong>
+          <strong>{signedIn ? "JKTL player" : "Guest player"}</strong>
           <small>
             Level {1 + Math.floor(built / 3)} · {built}/12 businesses
           </small>
@@ -212,7 +212,7 @@ export function TycoonGame({ returnTo }: { returnTo?: "main" | "games" }) {
                 ? "Neighbourhood builder"
                 : built >= 6
                   ? "Local enterprise"
-                  : "New founder"}
+                  : "New builder"}
             </span>
           </div>
           <CityScene
@@ -497,7 +497,7 @@ export function TycoonGame({ returnTo }: { returnTo?: "main" | "games" }) {
         </button>
       )}
       <section className={styles.journal}>
-        <h2>Your founder journal</h2>
+        <h2>Your business journal</h2>
         <ul>
           {state.log.map((entry, i) => (
             <li key={`${state.week}-${i}`}>{entry}</li>

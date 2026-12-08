@@ -41,7 +41,7 @@ export default async function Page({
       <div className="space-y-5 text-ink">
         <h2 className="text-2xl font-semibold">Assigned acquisition leads</h2><Link href="/admin/prospects" prefetch={false} className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 py-2 text-on-primary">Prepare leads in Sales Engine</Link>
         <p>
-          Use Sales Engine for website demonstrations, draft messages and Founder review. These earlier assigned leads remain available for qualification. The Founder handles external outreach.
+          Use Sales Engine for website demonstrations, draft messages and outreach review. These earlier assigned leads remain available for qualification. The owner handles external outreach.
         </p>
         <ActionForm
           action={createGrowthLeadAction}

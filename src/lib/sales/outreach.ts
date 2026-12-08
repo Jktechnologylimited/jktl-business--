@@ -46,7 +46,7 @@ export async function reviewLead(q: Query, actor: string, id: string, version: n
       AND EXISTS(SELECT 1 FROM sales_demos d WHERE d.prospect_id=s.prospect_id AND d.expires_at>now())
       AND NOT EXISTS(SELECT 1 FROM sales_jobs j WHERE j.prospect_id=s.prospect_id AND j.kind='demo' AND j.status IN('pending','running')))) RETURNING prospect_id),
     logged AS(INSERT INTO sales_events(prospect_id,actor_id,kind,detail) SELECT prospect_id,$2,CASE WHEN $4='approve' THEN 'OUTREACH_APPROVED' ELSE 'PREPARATION_REQUESTED' END,jsonb_build_object('founder',$5::text,'note',$6::text) FROM changed) SELECT prospect_id FROM changed`, [uuid(id), actor, version, decision, decision === "approve" ? founder : null, note]);
-  if (!rows[0]) throw Error("This lead changed, has unresolved outreach, or is not ready for this review. Choose an active Founder and refresh.");
+  if (!rows[0]) throw Error("This lead changed, has unresolved outreach, or is not ready for this review. Choose an active owner and refresh.");
 }
 
 // Permission is checked again at every tool open and completion, never inferred

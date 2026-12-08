@@ -1,7 +1,7 @@
 import { JktlMark } from "@/components/app/logo";
 
 /** A personal note shown once, on the onboarding "you're all set" screen —
- * every new business account gets this, signed by JKTL's own founder
+ * every new business account gets this, signed by John at JKTL
  * rather than reading like an automated system message. */
 export function WelcomeNote({ businessName }: { businessName: string }) {
   return (
@@ -10,7 +10,7 @@ export function WelcomeNote({ businessName }: { businessName: string }) {
         <JktlMark className="size-8 shrink-0" />
         <div className="min-w-0">
           <div className="text-sm font-semibold text-ink">A note from JKTL</div>
-          <div className="text-xs text-ink-muted">John · Founder &amp; CEO, JKTL</div>
+          <div className="text-xs text-ink-muted">John · JKTL</div>
         </div>
       </div>
       <p className="mt-3.5 text-sm leading-relaxed text-ink-muted">
