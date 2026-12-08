@@ -5,6 +5,7 @@ import { useResponsivePreview } from "./useResponsivePreview";
 import { Monitor, Smartphone } from "lucide-react";
 import { createPortal } from "react-dom";
 import { TemplateWebsite, type TemplateContact } from "./TemplateWebsite";
+import { TemplatePreviewChat } from "./TemplatePreviewChat";
 import type { WebsiteTemplate, WebsiteDocument } from "@/lib/website-templates";
 export function TemplateCanvas({
   template,
@@ -129,6 +130,7 @@ export function TemplateCanvas({
               mount,
             )}
         </iframe>
+        <TemplatePreviewChat document={content} contact={contact} boundaryRef={frameRef}/>
       </div>
     </div>
   );

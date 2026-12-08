@@ -9,6 +9,7 @@ import {
   templateEditorPath,
 } from "@/lib/website-templates";
 import { TemplateWebsite } from "./TemplateWebsite";
+import { TemplatePreviewChat } from "./TemplatePreviewChat";
 import styles from "./TemplatePreview.module.css";
 export function TemplatePreview({
   id,
@@ -74,6 +75,7 @@ export function TemplatePreview({
           src={`/template-canvas/${id}`}
           className={styles.frame}
         />
+        <TemplatePreviewChat document={template.document} boundaryRef={frameRef}/>
       </div>
     </div>
   );
@@ -102,6 +104,7 @@ export function RawTemplatePreview({
     initialService || new URLSearchParams(search).get("service") || "";
   const template = getWebsiteTemplate(id);
   return template ? (
+    <>
     <TemplateWebsite
       key={`${id}:${pagePath}:${service}`}
       template={template}
@@ -111,5 +114,7 @@ export function RawTemplatePreview({
       initialService={service}
       basePath={`/template-canvas/${id}`}
     />
+    <TemplatePreviewChat document={template.document} standaloneOnly/>
+    </>
   ) : null;
 }
