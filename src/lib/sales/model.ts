@@ -32,6 +32,17 @@ export type LeadRow = Partial<OutreachFields> & {
   order_plan_id: string | null; order_status: string | null; activation_state: string | null; amount_kobo: number | null;
   risk_note: string | null; job_status: string | null; job_error: string | null;
 };
+/** Keep the edit form and server invalidation in agreement about which public
+ * details belong to a generated demonstration. */
+export function demoIdentityChanged(lead: LeadRow, input: LeadInput, contactVerified: boolean) {
+  const identity = { ...input, templateId: input.templateId || recommendedTemplate(input.category), country: input.country.trim().toUpperCase() };
+  const fields = [
+    ["businessName", "business_name"], ["category", "category"], ["country", "country"],
+    ["city", "city"], ["state", "state"], ["address", "address"], ["phone", "phone"],
+    ["email", "email"], ["website", "website"], ["templateId", "template_id"],
+  ] as const;
+  return fields.some(([inputKey, savedKey]) => String(identity[inputKey] || "").trim() !== String(lead[savedKey] || "").trim()) || (contactVerified === true) !== lead.contact_verified;
+}
 export type DashboardData = {
   campaign: { id: string; name: string; target_kobo: string; starts_on: string; duration_days: number };
   totals: Record<string, number>; payments: Record<string, string>;

@@ -2,7 +2,7 @@ import { activePreparer, editableLead, visibleLead, assignedFounder } from "./au
 import { createHash, randomUUID } from "node:crypto";
 import type { Query } from "@/lib/website-plan-store";
 import { websitePlanQuote } from "@/lib/website-pricing";
-import { clean, email, uuid, validateLead, qualify, type LeadInput, type LeadRow, type LeadSummary, type Consent, type Stage, type Requirements } from "./model";
+import { clean, email, uuid, validateLead, qualify, demoIdentityChanged, type LeadInput, type LeadRow, type LeadSummary, type Consent, type Stage, type Requirements } from "./model";
 
 export const activeOwner = (id: string) => `EXISTS(SELECT 1 FROM admin_users a WHERE a.id=${id} AND a.role='owner' AND a.disabled_at IS NULL AND a.staff_revoked_at IS NULL)`;
 export async function reserveAiCall(q: Query) {
@@ -77,16 +77,19 @@ export async function updateLead(q: Query, actor: string, id: string, version: n
   if (data.stage === "converted" && previous.stage !== "converted") throw Error("Conversion is recorded only after verified payment and owner handover.");
   if (previous.stage === "converted" && data.stage !== "converted") throw Error("A converted customer cannot be moved back into prospect outreach.");
   if (data.stage === "payment_pending" && !previous.order_reference) throw Error("Create a payment link before moving to payment pending.");
-  if (["demo_generated", "demo_sent"].includes(data.stage) && !previous.demo_public_id) throw Error("Generate a demonstration first.");
+  // An invalidated preview may leave an older record with this stage. Saving
+  // that existing stage must not prevent the generation that repairs it.
+  if (["demo_generated", "demo_sent"].includes(data.stage) && data.stage !== previous.stage && !previous.demo_public_id) throw Error("Generate a demonstration first.");
   if (data.stage === "demo_sent" && data.consent !== "granted") throw Error("Demo sharing requires permission.");
   if (previous.handover_draft_id && [lead.businessName !== previous.business_name, lead.email !== previous.email, lead.phone !== previous.phone, lead.address !== previous.address, lead.city !== previous.city, lead.state !== previous.state, lead.templateId !== previous.template_id].some(Boolean)) throw Error("Edit this prepared handover in Client websites; its approved identity is locked here.");
   const stopped = data.consent === "opted_out" || data.stage === "not_interested";
-  const identityChanged = [lead.businessName !== previous.business_name, lead.email !== previous.email, lead.phone !== previous.phone, lead.address !== previous.address, lead.city !== previous.city, lead.state !== previous.state, lead.templateId !== previous.template_id, data.contactVerified !== previous.contact_verified].some(Boolean);
+  const identityChanged = demoIdentityChanged(previous, lead, data.contactVerified);
+  const nextStage = data.stage === "demo_generated" && !previous.handover_draft_id && (identityChanged || !previous.demo_public_id) ? "qualified" : data.stage;
   const rows = await q(`WITH changed AS(UPDATE sales_leads s SET prepared_message=CASE WHEN $25::boolean THEN '' ELSE prepared_message END,prepared_by=$2,content_version=content_version+1,reviewed_at=NULL,reviewed_by=NULL,reviewed_content_version=NULL,template_id=$4,requirements=$5::jsonb,score=$6,score_reasons=$7::jsonb,recommended_plan=$8,consent=$9,consent_evidence=$10,contact_verified=$11,notes=$12,stage=CASE WHEN $9='opted_out' THEN 'not_interested' ELSE $13 END,assigned_to=$14::uuid,version=version+1,updated_at=now(),next_followup_at=CASE WHEN $15::boolean OR $9<>'granted' THEN NULL ELSE next_followup_at END WHERE prospect_id=$1 AND version=$3 AND ${editableLead("$2")} AND ($14::uuid IS NULL OR EXISTS(SELECT 1 FROM admin_users WHERE id=$14 AND role='owner' AND disabled_at IS NULL AND staff_revoked_at IS NULL)) RETURNING prospect_id),
   updated AS(UPDATE prospects SET business_name=$16,email=$17,phone=$18,address=$19,city=$20,state=$21,country=$22,category=$23,website=$24,suppressed=$15,updated_at=now(),next_outreach_at=NULL WHERE id IN(SELECT prospect_id FROM changed)),
   invalidated AS(DELETE FROM sales_demos WHERE prospect_id IN(SELECT prospect_id FROM changed) AND $25::boolean AND $26::boolean=false),
   jobs AS(DELETE FROM sales_jobs WHERE prospect_id IN(SELECT prospect_id FROM changed) AND kind='demo' AND status<>'running' AND $25::boolean AND $26::boolean=false),
-  logged AS(INSERT INTO sales_events(prospect_id,actor_id,kind,detail) SELECT prospect_id,$2,'LEAD_UPDATED',jsonb_build_object('stage',$13::text,'consent',$9::text,'evidence',$10::text) FROM changed) SELECT prospect_id FROM changed`, [uuid(id), actor, version, lead.templateId, JSON.stringify(requirements), score.score, JSON.stringify(score.reasons), score.plan, data.consent, evidence, data.contactVerified === true, notes, data.stage, data.assignedTo ? uuid(data.assignedTo) : null, stopped, lead.businessName, lead.email, lead.phone, lead.address, lead.city, lead.state, lead.country, lead.category, lead.website, identityChanged, Boolean(previous.handover_draft_id)]);
+  logged AS(INSERT INTO sales_events(prospect_id,actor_id,kind,detail) SELECT prospect_id,$2,'LEAD_UPDATED',jsonb_build_object('stage',$13::text,'consent',$9::text,'evidence',$10::text) FROM changed) SELECT prospect_id FROM changed`, [uuid(id), actor, version, lead.templateId, JSON.stringify(requirements), score.score, JSON.stringify(score.reasons), score.plan, data.consent, evidence, data.contactVerified === true, notes, nextStage, data.assignedTo ? uuid(data.assignedTo) : null, stopped, lead.businessName, lead.email, lead.phone, lead.address, lead.city, lead.state, lead.country, lead.category, lead.website, identityChanged, Boolean(previous.handover_draft_id)]);
   if (!rows[0]) throw Error("This lead changed or its assigned owner is unavailable. Reload before saving.");
 }
 export async function queueDemos(q: Query, actor: string, ids: string[], useAi: boolean) {

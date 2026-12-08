@@ -352,6 +352,55 @@ test("core sale works without Google: manual add, selected template, AI demo, pr
   } finally { await f.db.close(); }
 });
 
+for (const useAi of [false, true]) test(`changing a saved ${useAi ? 'AI-reviewed' : 'template'} demonstration regenerates the selected template and private preview`, async () => {
+  const f = await fixture();
+  try {
+    let row = await f.permitted(await f.add(useAi ? '84' : '83'));
+    f.ai.enabled = useAi; f.ai.result = aiFixture(row.business_name);
+    assert.equal((await f.actions.generateSalesDemoAction(row.id, useAi)).ok, true);
+    row = await store.getLead(f.q, row.id);
+    const oldToken = row.demo_public_id;
+    if (useAi) {
+      await outreach.savePreparedMessage(f.q, f.actor.id, row.id, row.version, 'Reviewed website demonstration.', 'demonstration');
+      row = await store.getLead(f.q, row.id); await outreach.submitReview(f.q, f.actor.id, row.id, row.version);
+      row = await store.getLead(f.q, row.id); await outreach.reviewLead(f.q, f.actor.id, row.id, row.version, 'approve', f.actor.id, 'Checked the first demonstration.');
+      row = await store.getLead(f.q, row.id);
+      assert.equal((await f.actions.generateSalesDemoAction(row.id, true)).ok, false, 'approved outreach remains locked');
+      await outreach.reviewLead(f.q, f.actor.id, row.id, row.version, 'return', '', 'Try another template before contacting the business.');
+      row = await store.getLead(f.q, row.id);
+    }
+    const changes = {identity:{...lead(useAi ? '84' : '83'),templateId:'verve-aesthetics'},requirements:row.requirements,consent:row.consent,evidence:row.consent_evidence,contactVerified:row.contact_verified,notes:row.notes,stage:row.stage,assignedTo:row.assigned_to || ''};
+    assert.equal((await f.actions.saveSalesLeadAction(row.id, row.version, changes)).ok, true);
+    row = await store.getLead(f.q, row.id);
+    assert.equal(row.demo_public_id, null); assert.equal(await f.service.publicDemo(oldToken), null);
+    assert.equal(row.reviewed_at, null); assert.equal(row.prepared_message, '');
+    const result = await f.actions.generateSalesDemoAction(row.id, useAi, {version:row.version,changes:{...changes,stage:row.stage}});
+    assert.equal(result.ok, true, result.error); assert.equal(result.state, 'ready');
+    row = await store.getLead(f.q, row.id);
+    assert.equal(row.template_id, 'verve-aesthetics'); assert.notEqual(row.demo_public_id, oldToken);
+    assert.equal(row.stage, 'demo_generated'); assert.equal(row.outreach_status, 'preparing'); assert.equal(row.reviewed_at, null);
+    const preview = await f.service.publicDemo(row.demo_public_id);
+    assert.equal(preview.templateId, 'verve-aesthetics');
+    if (!useAi) assert.deepEqual(preview.document, model.buildDemo(row));
+    else assert.equal(row.generation_mode, 'ai_assisted');
+    assert.ok(f.invalidations.includes('/admin/prospects')); assert.ok(f.invalidations.includes('/admin/prospects/outreach'));
+    assert.equal(Number((await f.q('SELECT count(*) n FROM sales_demos WHERE prospect_id=$1', [row.id]))[0].n), 1);
+  } finally { await f.db.close(); }
+});
+
+test('a previously invalidated demo recovers when its stored stage still says demo_generated', async () => {
+  const f = await fixture();
+  try {
+    let row = await f.permitted(await f.add('85'));
+    await f.actions.generateSalesDemoAction(row.id, false);
+    await f.q('DELETE FROM sales_demos WHERE prospect_id=$1', [row.id]);
+    row = await store.getLead(f.q, row.id);
+    assert.equal(row.stage, 'demo_generated'); assert.equal(row.demo_public_id, null);
+    const result = await f.actions.generateSalesDemoAction(row.id, false, {version:row.version,changes:{identity:lead('85'),requirements:row.requirements,consent:row.consent,evidence:row.consent_evidence,contactVerified:row.contact_verified,notes:row.notes,stage:row.stage,assignedTo:row.assigned_to || ''}});
+    assert.equal(result.ok, true, result.error); assert.equal(result.state, 'ready');
+  } finally { await f.db.close(); }
+});
+
 test("AI failure keeps a useful preview; later personalization preserves its link and rejects stale content", async () => {
   const f=await fixture();
   try {
