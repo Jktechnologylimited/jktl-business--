@@ -51,6 +51,7 @@ function assertDraft(id,revision){if(id!==draft().id||revision!==draft().revisio
 export async function createClientPreviewAction(){draft().preview_active=true;draft().preview_expires_at='2026-12-13T13:00:00.000Z';return{ok:true,url:location.origin+'/website-preview/'+token};}
 export async function revokeClientPreviewAction(){draft().preview_active=false;return{ok:true};}
 export async function inviteClientWebsiteOwnerAction(id,revision){assertDraft(id,revision);const delivery=window.fixture.delivery;Object.assign(draft(),{state:delivery==='FAILED'?'DRAFT':'INVITED',invite_delivery:delivery,revision:revision+1,invite_expires_at:'2026-12-08T13:00:00.000Z'});return delivery==='FAILED'?{ok:false,error:'Email delivery failed. Check email settings and send the invitation again.'}:delivery==='UNKNOWN'?{ok:false,error:'Invitation delivery could not be confirmed. The client may have received it.'}:{ok:true};}
+export async function checkClientWebsitePaymentAction(){window.paymentCheckCalls=(window.paymentCheckCalls||0)+1;return{ok:true};}
 export async function revokeClientWebsiteInvitationAction(){Object.assign(draft(),{state:'DRAFT',invite_delivery:'NOT_SENT',revision:draft().revision+1});return{ok:true};}
 export async function checkInvitedWebsiteAddressAction(token,slug){return{ok:true,available:slug!=='taken',suggestions:slug==='taken'?['cedar-health-online']:[],error:''};}
 export async function acceptClientWebsiteAction(token,input){window.acceptedInput=input;return{ok:true,href:'/business/website/template?site='+siteId,sessionReady:true};}
@@ -61,6 +62,8 @@ const entry = file(
   `
 import React,{useState,useEffect}from'react';import{createRoot}from'react-dom/client';
 import{ClientWebsiteStudio}from ${JSON.stringify(path.join(root, "src/components/client-websites/studio.tsx"))};
+import{ClientWebsiteProgress}from ${JSON.stringify(path.join(root, "src/components/client-websites/progress.tsx"))};
+import{websiteProgress}from ${JSON.stringify(path.join(root, "src/lib/client-websites/model.ts"))};
 import{SharedWebsitePreview}from ${JSON.stringify(path.join(root, "src/components/client-websites/shared-preview.tsx"))};
 import{ClientWebsiteInvitation}from ${JSON.stringify(path.join(root, "src/components/client-websites/invitation.tsx"))};
 import{reset,token,organizationId}from'./actions.js';reset();
@@ -68,7 +71,8 @@ function Screen(){const[version,render]=useState(0);useEffect(()=>{const listene
 if(location.pathname.startsWith('/business/website/template'))return <h1>Website editor fixture</h1>;
 if(mode==='preview'||location.pathname.startsWith('/website-preview/'))return <SharedWebsitePreview name={draft.business_name} templateId={draft.template_id} document={draft.document}/>;
 if(mode==='invitation')return <main className="mx-auto max-w-2xl px-5 py-10"><ClientWebsiteInvitation token={token} name={draft.business_name} email={draft.owner_email} subdomain="cedar-health" accountExists={Boolean(account)} expiresAt="2026-12-08T13:00:00.000Z" account={account==='owner'?{email:draft.owner_email,currentOrganization:organizationId,organizations:[{id:organizationId,name:'Existing business'}]}:account==='wrong'?{email:'other@example.test',currentOrganization:organizationId,organizations:[]}:null}/></main>;
-return <main className="mx-auto max-w-6xl px-4 py-6"><h1 className="mb-5 text-2xl font-semibold">Client websites</h1><ClientWebsiteStudio key={params.has('new')?'new':'edit'} drafts={params.has('new')?[]:[draft]} draft={params.has('new')?null:draft} create={params.has('new')}/></main>;}
+const counts={total:params.has('new')?0:1,draft:0,preview:0,invited:0,handed_over:0,published:0,attention:0};if(!params.has('new'))counts[websiteProgress(draft)]=1;
+return <main className="mx-auto max-w-6xl px-4 py-6"><h1 className="mb-5 text-2xl font-semibold">Client websites</h1><ClientWebsiteProgress counts={counts}/><ClientWebsiteStudio key={params.has('new')?'new':'edit'} drafts={params.has('new')?[]:[draft]} draft={params.has('new')?null:draft} create={params.has('new')} payment={params.has('payment')?{lead_id: draft.id, public_id: draft.id,status:"paid",activation_state:"awaiting_acceptance",amount_kobo:15000000,risk_hold:false}:null}/></main>;}
 createRoot(document.getElementById('app')).render(<Screen/>);`,
 );
 
@@ -257,6 +261,7 @@ require("next/dist/compiled/webpack/webpack").webpack(
             .getByRole("button", { name: "Create preview link", exact: true })
             .click();
           await page.getByLabel("View-only preview URL").waitFor();
+          assert.equal(await page.getByRole("link",{name:/Preview ready$/}).getByText("1",{exact:true}).count(),1);
           assert.match(
             await page.getByLabel("View-only preview URL").inputValue(),
             /\/website-preview\/a{64}$/,
@@ -534,6 +539,14 @@ require("next/dist/compiled/webpack/webpack").webpack(
             "10000000-0000-4000-8000-000000000003",
           );
           assert.deepEqual(errors, []);
+          await page.goto(base + "/admin/client-websites?payment=1");
+          await page.getByRole("heading",{name:"Existing subscription payment",exact:true}).waitFor();
+          await page.getByRole("button",{name:"Check existing payment",exact:true}).click();
+          await page.getByRole("status").filter({hasText:"Payment check completed."}).waitFor();
+          assert.equal(await page.evaluate(()=>window.paymentCheckCalls),1);
+          assert.equal(await page.getByRole("link",{name:"Open existing payment",exact:true}).count(),1);
+          await page.getByRole("button",{name:"Refresh progress",exact:true}).click();
+          assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
           console.log(
             JSON.stringify({
               width,

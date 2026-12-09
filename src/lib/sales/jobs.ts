@@ -8,6 +8,7 @@ import { getLead, reserveAiCall, addEvent, activeOwner } from "./store";
 import { buildDemo } from "./model";
 import { query, activateSalesHandover, logUsage } from "./service";
 import { applyAssistedCopy, contentPrompt } from "./content";
+import { SALES_ENGINE_ENABLED } from "./availability";
 
 export async function runSalesJobs(maximum = 3, budgetMs = 20000, onlyProspect?: string, onlyKind?: "demo") {
   const end = Date.now() + Math.max(0, Math.min(35000, budgetMs));
@@ -15,9 +16,9 @@ export async function runSalesJobs(maximum = 3, budgetMs = 20000, onlyProspect?:
   for (let index = 0; index < Math.min(3, Math.max(1, maximum)) && Date.now() < end - 1500; index++) {
     const lease = randomUUID();
     const job = (await query(`WITH target AS(SELECT j.id FROM sales_jobs j JOIN sales_leads s ON s.prospect_id=j.prospect_id JOIN prospects p ON p.id=s.prospect_id JOIN admin_users a ON a.id=s.created_by LEFT JOIN client_website_drafts d ON d.id=s.handover_draft_id WHERE ((j.status='pending' AND j.available_at<=now()) OR (j.status='running' AND j.lease_until<now())) AND j.attempts<3 AND p.suppressed=false AND s.stage<>'not_interested' AND ((j.kind='demo' AND s.outreach_status='preparing' AND ${activePreparer('s.prepared_by')}) OR (j.kind<>'demo' AND ${activeOwner('d.created_by')}))
-      AND ($2::uuid IS NULL OR j.prospect_id=$2) AND ($3::text IS NULL OR j.kind=$3) AND ((j.kind='demo' AND s.handover_draft_id IS NULL) OR (j.kind='invite' AND d.state IN('DRAFT','INVITED') AND EXISTS(SELECT 1 FROM sales_orders o WHERE o.prospect_id=s.prospect_id AND o.status='paid' AND o.risk_hold=false)) OR (j.kind='activate' AND d.state='CLAIMED'))
+      AND ($4::boolean OR j.kind<>'demo') AND ($2::uuid IS NULL OR j.prospect_id=$2) AND ($3::text IS NULL OR j.kind=$3) AND ((j.kind='demo' AND s.handover_draft_id IS NULL) OR (j.kind='invite' AND d.state IN('DRAFT','INVITED') AND EXISTS(SELECT 1 FROM sales_orders o WHERE o.prospect_id=s.prospect_id AND o.status='paid' AND o.risk_hold=false)) OR (j.kind='activate' AND d.state='CLAIMED'))
       ORDER BY CASE j.kind WHEN 'activate' THEN 0 WHEN 'invite' THEN 1 ELSE 2 END,j.available_at,j.id FOR UPDATE OF j SKIP LOCKED LIMIT 1)
-      UPDATE sales_jobs j SET status='running',lease_id=$1,lease_until=now()+interval '2 minutes',attempts=attempts+1,updated_at=now() WHERE id IN(SELECT id FROM target) RETURNING j.*`, [lease, onlyProspect || null, onlyKind || null]))[0];
+      UPDATE sales_jobs j SET status='running',lease_id=$1,lease_until=now()+interval '2 minutes',attempts=attempts+1,updated_at=now() WHERE id IN(SELECT id FROM target) RETURNING j.*`, [lease, onlyProspect || null, onlyKind || null, SALES_ENGINE_ENABLED]))[0];
     if (!job) break;
     try {
       const lead = await getLead(query, String(job.prospect_id));

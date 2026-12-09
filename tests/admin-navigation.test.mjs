@@ -5,6 +5,11 @@ import { activeWorkspaceLink, groupAdminNavigation } from '../src/lib/admin-navi
 import { navFor, adminLandingPath, can } from '../src/lib/admin-permissions.ts';
 
 const roles = ['owner','executive_associate','support','affiliate_manager','growth_gaming_lead','writer','editor','analyst'];
+test('Client websites is the owner starting point and the separate sales queues are absent for every role', () => {
+  assert.equal(adminLandingPath('owner'), '/admin/client-websites');
+  assert.equal(groupAdminNavigation(navFor('owner'))[0].items[0].href, '/admin/client-websites');
+  for (const role of roles) assert.equal(navFor(role).some(item => item.href.startsWith('/admin/prospects')), false);
+});
 test('grouped navigation retains every permitted route exactly once and adds no access', () => {
   for (const role of roles) for (const overrides of [{}, {view_company_finance:true,growth_community:false}]) {
     const permitted = navFor(role,overrides);

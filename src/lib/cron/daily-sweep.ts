@@ -1,3 +1,4 @@
+import { SALES_ENGINE_ENABLED } from "@/lib/sales/availability";
 import { RECEPTIONIST_PAUSED } from "@/lib/ai/availability";
 import "server-only";
 import {runCentralRenewals} from "@/lib/renewals/service";
@@ -309,6 +310,7 @@ export async function runDailySweep(budgetMs = DEFAULT_BUDGET_MS): Promise<Daily
    * trouble, so it is not optional for automated sends.
    */
   await step("outreach-sequences", async () => {
+    if (!SALES_ENGINE_ENABLED) return "disabled; client websites are prepared in the Owner workspace";
     const settings = await getOutreachSettings();
     const sentSoFar = await countSentToday();
     const budget = Math.max(0, settings.dailySendCap - sentSoFar);
@@ -431,6 +433,7 @@ export async function runDailySweep(budgetMs = DEFAULT_BUDGET_MS): Promise<Daily
   });
 
   await step("site-build", async () => {
+    if (!SALES_ENGINE_ENABLED) return "disabled; client websites are prepared in the Owner workspace";
     const job = await getRunningSiteBuildJob();
     if (!job) return "no job in progress";
 

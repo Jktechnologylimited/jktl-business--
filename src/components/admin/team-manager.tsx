@@ -3,7 +3,7 @@ import { configureFinanceAnalystAction } from "@/lib/actions/company-finance-act
 import {RecordDetailsEditor} from "./record-details-editor";
 
 import { ActionForm } from "@/components/distribution/action-form";
-import { configureGrowthStaffAction, configureSalesPreparationAction } from "@/lib/actions/growth-staff-actions";
+import { configureGrowthStaffAction } from "@/lib/actions/growth-staff-actions";
 import { can, GROWTH_PERMISSIONS } from "@/lib/admin-permissions";
 import {
   EditorialPermissions,
@@ -189,7 +189,6 @@ export function TeamManager({ team }: { team: AdminTeamMember[] }) {
                 </Button>
               </div>
               <RecordDetailsEditor kind="team" id={member.id} />
-              {["support", "affiliate_manager", "writer", "editor"].includes(member.role) && <ActionForm action={configureSalesPreparationAction}><input type="hidden" name="id" value={member.id}/><label className="flex items-start gap-2 text-sm"><input type="checkbox" name="enabled" defaultChecked={can(member.role,"prepare_sales_leads",member.permissions)}/> Prepare Sales Engine leads, demonstrations and draft messages</label><p className="mt-2 text-xs text-ink-muted">The owner handles contact, negotiations, payments and closing. Executive Associate reviews and assigns.</p><button className="mt-2 text-primary underline">Save sales preparation access</button></ActionForm>}
               {member.role === "analyst" && <ActionForm action={configureFinanceAnalystAction}><input type="hidden" name="id" value={member.id}/><label className="flex items-center gap-2 text-sm"><input type="checkbox" name="enabled" defaultChecked={can(member.role,"view_company_finance",member.permissions)}/> Allow sensitive company-wide finance reports (read only)</label><button className="mt-2 text-primary underline">Save finance access</button></ActionForm>}
               {["writer", "editor"].includes(member.role) && (
                 <EditorialPermissions member={member} />

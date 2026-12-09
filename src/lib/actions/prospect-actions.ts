@@ -1,4 +1,7 @@
 "use server";
+import { SALES_ENGINE_ENABLED } from "@/lib/sales/availability";
+
+
 
 import { revalidatePath } from "next/cache";
 import { getSql } from "@/lib/db/client";
@@ -95,6 +98,12 @@ import type {
   ProspectStats,
 } from "@/lib/prospects/types";
 
+async function leadOperator() {
+  const actor = await requireAdminCapability("run_lead_engine");
+  if (!SALES_ENGINE_ENABLED) throw Error("Use Client websites. The separate Sales Engine is disabled.");
+  return actor;
+}
+
 /**
  * Admin actions for the lead engine. Every one starts with
  * `requireAdminSession()` — this is platform-level data and platform-level
@@ -164,7 +173,7 @@ export async function importLeadsAction(
 ): Promise<ActionResult<ImportLeadsResult>> {
   let runId = "";
   try {
-    const admin = await requireAdminCapability("run_lead_engine");
+    const admin = await leadOperator();
 
     const query = input.query.trim();
     const location = input.location.trim();
@@ -331,7 +340,7 @@ export async function auditLeadsAction(
   limit = 25,
 ): Promise<ActionResult<AuditLeadsResult>> {
   try {
-    await requireAdminCapability("run_lead_engine");
+    await leadOperator();
     const batch = await listProspectsNeedingAudit(
       Math.min(Math.max(limit, 1), 60),
     );
@@ -433,7 +442,7 @@ export async function buildSitesAction(
   limit = 5,
 ): Promise<ActionResult<BuildSitesResult>> {
   try {
-    await requireAdminCapability("run_lead_engine");
+    await leadOperator();
 
     const candidates = (
       await listProspects({
@@ -499,7 +508,7 @@ export async function sendOutreachAction(
   limit = 10,
 ): Promise<ActionResult<SendOutreachResult>> {
   try {
-    const admin = await requireAdminCapability("run_lead_engine");
+    const admin = await leadOperator();
     const settings = await getOutreachSettings();
     const sentSoFar = await countSentToday();
     const remaining = Math.max(0, settings.dailySendCap - sentSoFar);
@@ -686,7 +695,7 @@ export async function startSiteBuildJobAction(
   params: { limit?: number; onlyWithPhotos?: boolean } = {},
 ): Promise<ActionResult<SiteBuildJob>> {
   try {
-    await requireAdminCapability("run_lead_engine");
+    await leadOperator();
     const job = await startSiteBuildJob(params);
     revalidatePath("/admin/prospects");
     return { ok: true, data: job };
@@ -702,7 +711,7 @@ export async function advanceSiteBuildJobAction(
   batchSize = 6,
 ): Promise<ActionResult<SiteBuildJob>> {
   try {
-    await requireAdminCapability("run_lead_engine");
+    await leadOperator();
     const job = await advanceSiteBuildJob(jobId, batchSize);
     if (!job) return { ok: false, error: "That job no longer exists." };
     revalidatePath("/admin/prospects");
@@ -726,7 +735,7 @@ export async function getSiteBuildJobAction(): Promise<
   }>
 > {
   try {
-    await requireAdminCapability("run_lead_engine");
+    await leadOperator();
     const [running, jobs] = await Promise.all([
       getRunningSiteBuildJob(),
       listSiteBuildJobs(6),
@@ -744,7 +753,7 @@ export async function cancelSiteBuildJobAction(
   jobId: string,
 ): Promise<ActionResult<null>> {
   try {
-    await requireAdminCapability("run_lead_engine");
+    await leadOperator();
     await cancelSiteBuildJob(jobId);
     revalidatePath("/admin/prospects");
     return { ok: true, data: null };
@@ -781,7 +790,7 @@ export async function searchNumbersAction(params: {
   contains?: string;
 }): Promise<ActionResult<NumberSearchResult>> {
   try {
-    await requireAdminCapability("run_lead_engine");
+    await leadOperator();
     if (!isMessagingConfigured())
       return { ok: false, error: "Twilio credentials are not configured." };
 
@@ -827,7 +836,7 @@ export async function provisionNumberAction(params: {
   friendlyName?: string;
 }): Promise<ActionResult<{ phoneNumber: string; rentalKobo: number }>> {
   try {
-    await requireAdminCapability("run_lead_engine");
+    await leadOperator();
     if (!isMessagingConfigured())
       return { ok: false, error: "Twilio credentials are not configured." };
 
@@ -885,7 +894,7 @@ export async function releaseNumberAction(
   organizationId: string,
 ): Promise<ActionResult<{ released: boolean }>> {
   try {
-    await requireAdminCapability("run_lead_engine");
+    await leadOperator();
     const sql = getSql();
     const row = (
       await sql`SELECT line_number_sid FROM ai_receptionist_config WHERE organization_id = ${organizationId}`
@@ -923,7 +932,7 @@ export async function listNumberRequestsAction(): Promise<
   >
 > {
   try {
-    await requireAdminCapability("run_lead_engine");
+    await leadOperator();
     const sql = getSql();
     const rows = await sql`
       SELECT c.organization_id, bp.display_name, bp.country_code, c.line_request_note, c.line_requested_at
@@ -960,7 +969,7 @@ export async function setProspectStatusAction(
   status: Prospect["status"],
 ): Promise<ActionResult<{ status: string }>> {
   try {
-    await requireAdminCapability("run_lead_engine");
+    await leadOperator();
     await setProspectStatus(id, status);
     revalidatePath("/admin/prospects");
     return { ok: true, data: { status } };
@@ -974,7 +983,7 @@ export async function saveOutreachSettingsAction(
   input: OutreachSettings,
 ): Promise<ActionResult<{ saved: true }>> {
   try {
-    await requireAdminCapability("run_lead_engine");
+    await leadOperator();
     if (
       !input.subjectTemplate.includes("{their_business}") &&
       !input.subjectTemplate.includes("{my_business}")
@@ -1021,7 +1030,7 @@ export async function recordConsentAction(
   note: string,
 ): Promise<ActionResult<{ recorded: true }>> {
   try {
-    await requireAdminCapability("run_lead_engine");
+    await leadOperator();
     const trimmed = note.trim();
     if (trimmed.length < 8) {
       return {
@@ -1043,7 +1052,7 @@ export async function clearConsentAction(
   prospectId: string,
 ): Promise<ActionResult<{ cleared: true }>> {
   try {
-    await requireAdminCapability("run_lead_engine");
+    await leadOperator();
     await clearConsent(prospectId);
     revalidatePath("/admin/prospects");
     return { ok: true, data: { cleared: true } };
@@ -1062,7 +1071,7 @@ export async function setCountryRuleAction(
   note: string,
 ): Promise<ActionResult<{ countryCode: string; rule: string }>> {
   try {
-    const admin = await requireAdminCapability("run_lead_engine");
+    const admin = await leadOperator();
     const code = normalizeCountryCode(countryCode);
     if (!code) return { ok: false, error: "Unknown country code." };
     if (note.trim().length < 8)
@@ -1088,7 +1097,7 @@ export async function getProspectWorkbenchAction(
   } = {},
 ): Promise<ActionResult<ProspectWorkbench>> {
   try {
-    await requireAdminCapability("run_lead_engine");
+    await leadOperator();
     const [prospects, stats, settings, runs, countries] = await Promise.all([
       listProspects({
         status: (filters.status as Prospect["status"] | "all") ?? "all",
@@ -1131,7 +1140,7 @@ export async function previewOutreachAction(
   prospectId: string,
 ): Promise<ActionResult<{ subject: string; text: string }>> {
   try {
-    await requireAdminCapability("run_lead_engine");
+    await leadOperator();
     const prospect = await getProspect(prospectId);
     if (!prospect) return { ok: false, error: "That lead no longer exists." };
     const settings = await getOutreachSettings();
@@ -1200,7 +1209,7 @@ export async function createAccountForClientAction(
   prospectId: string,
 ): Promise<ActionResult<{ email: string }>> {
   try {
-    await requireAdminCapability("run_lead_engine");
+    await leadOperator();
 
     const prospect = await getProspect(prospectId);
     if (!prospect) return { ok: false, error: "That lead no longer exists." };
@@ -1281,7 +1290,7 @@ export async function markAsExistingClientAction(
   businessEmail: string,
 ): Promise<ActionResult<null>> {
   try {
-    await requireAdminCapability("run_lead_engine");
+    await leadOperator();
     await markAsExistingClient(prospectId, businessEmail.trim());
     revalidatePath("/admin/clients");
     revalidatePath("/admin/custom-projects");
@@ -1296,7 +1305,7 @@ export async function listExistingClientsAction(): Promise<
   ActionResult<ExistingClient[]>
 > {
   try {
-    await requireAdminCapability("run_lead_engine");
+    await leadOperator();
     return { ok: true, data: await listExistingClients() };
   } catch (err) {
     console.error(err);

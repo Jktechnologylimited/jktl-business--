@@ -48,7 +48,41 @@ export type DraftCard = {
   state: string;
   updated_at: string;
   invite_delivery: string;
+  preview_active?: boolean;
+  invite_expires_at?: string | null;
+  site_published?: boolean;
 };
+export const WEBSITE_PROGRESS = [
+  ["draft", "Drafts"], ["preview", "Preview ready"],
+  ["invited", "Awaiting acceptance"], ["handed_over", "Handed over"],
+  ["published", "Published"],
+] as const;
+export type WebsiteProgress = typeof WEBSITE_PROGRESS[number][0];
+export type WebsiteProgressFilter = WebsiteProgress | "attention" | "";
+export type WebsiteProgressCounts = Record<WebsiteProgress | "total" | "attention", number>;
+export type ExistingWebsitePayment = {
+  lead_id: string; public_id: string; status: string; activation_state: string;
+  amount_kobo: string | number; risk_hold: boolean;
+};
+export function websiteProgressFilter(value: unknown): WebsiteProgressFilter {
+  return value === "attention" || WEBSITE_PROGRESS.some(([id]) => id === value)
+    ? value as WebsiteProgressFilter : "";
+}
+export function websiteProgress(draft: DraftCard): WebsiteProgress {
+  if (draft.state === "CLAIMED") return draft.site_published ? "published" : "handed_over";
+  if (draft.state === "INVITED") return "invited";
+  return draft.preview_active ? "preview" : "draft";
+}
+export function websiteNextStep(draft: DraftCard, now = Date.now()): string {
+  if (draft.state === "CLAIMED") return draft.site_published ? "Support the client and track renewals." : "The client can publish from their Business account.";
+  if (draft.state === "INVITED") {
+    if (draft.invite_delivery === "UNKNOWN") return "Check email history before replacing the invitation.";
+    if (draft.invite_delivery === "SENDING") return "Check invitation delivery before sending again.";
+    if (draft.invite_expires_at && new Date(draft.invite_expires_at).getTime() <= now) return "Revoke the expired invitation, then send a new one.";
+    return "Waiting for the client to accept the invitation.";
+  }
+  return draft.preview_active ? "Share the preview and confirm the client’s approval." : "Finish editing, save and create a preview link.";
+}
 export type DraftDetail = DraftCard & {
   owner_name: string;
   phone: string;

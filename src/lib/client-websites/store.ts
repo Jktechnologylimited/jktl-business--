@@ -7,25 +7,54 @@ import {
   type DraftInput,
   type DraftCard,
   type DraftDetail,
+  type WebsiteProgressFilter,
+  type WebsiteProgressCounts,
+  type ExistingWebsitePayment,
 } from "./model";
 import { templateDraft, personalizeWebsiteDocument } from "@/lib/website-templates";
 
 const activeOwner = (parameter: string) =>
   `EXISTS(SELECT 1 FROM admin_users a WHERE a.id=${parameter} AND a.role='owner' AND a.disabled_at IS NULL AND a.staff_revoked_at IS NULL)`;
 const fields = `id,business_name,owner_name,owner_email,phone,business_type,preferred_subdomain,template_id,document,revision,state,invite_delivery,invite_expires_at,organization_id,site_id,updated_at,preview_expires_at,(preview_hash IS NOT NULL AND preview_expires_at>now()) preview_active`;
-export async function listDrafts(q: Query, actor: string, page = 0) {
+const websiteJoin = `LEFT JOIN business_websites w ON w.id=d.site_id AND w.organization_id=d.organization_id`;
+const progress = `CASE WHEN d.state='CLAIMED' THEN CASE WHEN w.published IS TRUE THEN 'published' ELSE 'handed_over' END WHEN d.state='INVITED' THEN 'invited' WHEN d.preview_hash IS NOT NULL AND d.preview_expires_at>now() THEN 'preview' ELSE 'draft' END`;
+const attention = `(d.state='INVITED' AND (d.invite_expires_at<=now() OR d.invite_delivery IN('UNKNOWN','FAILED') OR (d.invite_delivery='SENDING' AND d.updated_at<now()-interval '5 minutes'))) OR (d.state='DRAFT' AND d.preview_hash IS NOT NULL AND d.preview_expires_at<=now())`;
+export async function draftProgressCounts(q: Query, actor: string): Promise<WebsiteProgressCounts> {
+  const rows = await q(`SELECT count(*)::int total,
+    count(*) FILTER(WHERE (${progress})='draft')::int draft,
+    count(*) FILTER(WHERE (${progress})='preview')::int preview,
+    count(*) FILTER(WHERE (${progress})='invited')::int invited,
+    count(*) FILTER(WHERE (${progress})='handed_over')::int handed_over,
+    count(*) FILTER(WHERE (${progress})='published')::int published,
+    count(*) FILTER(WHERE ${attention})::int attention
+    FROM client_website_drafts d ${websiteJoin} WHERE d.created_by=$1 AND ${activeOwner("$1")}`, [actor]);
+  return rows[0] as unknown as WebsiteProgressCounts;
+}
+export async function listDrafts(q: Query, actor: string, page = 0, filter: WebsiteProgressFilter = "") {
   const rows = await q(
-    `SELECT id,business_name,owner_email,template_id,state,invite_delivery,updated_at FROM client_website_drafts WHERE created_by=$1 AND ${activeOwner("$1")} ORDER BY updated_at DESC,id LIMIT 26 OFFSET $2`,
-    [actor, Math.max(0, Math.min(10000, Math.floor(page))) * 25],
+    `SELECT d.id,d.business_name,d.owner_email,d.template_id,d.state,d.invite_delivery,d.updated_at,d.invite_expires_at,
+      (d.preview_hash IS NOT NULL AND d.preview_expires_at>now()) preview_active,COALESCE(w.published,false) site_published
+     FROM client_website_drafts d ${websiteJoin} WHERE d.created_by=$1 AND ${activeOwner("$1")}
+     AND ($3='' OR ($3='attention' AND (${attention})) OR (${progress})=$3)
+     ORDER BY d.updated_at DESC,d.id LIMIT 26 OFFSET $2`,
+    [actor, Math.max(0, Math.min(10000, Math.floor(page))) * 25, filter],
   );
   return {
     drafts: rows.slice(0, 25) as unknown as DraftCard[],
     hasMore: rows.length > 25,
   };
 }
+/** Existing sales orders remain visible only to the draft's active creator. */
+export async function existingDraftPayment(q: Query, actor: string, id: string): Promise<ExistingWebsitePayment | null> {
+  const rows = await q(`SELECT s.prospect_id lead_id,o.public_id,o.status,o.activation_state,o.amount_kobo,o.risk_hold
+    FROM client_website_drafts d JOIN sales_leads s ON s.handover_draft_id=d.id
+    JOIN sales_orders o ON o.prospect_id=s.prospect_id
+    WHERE d.id=$1 AND d.created_by=$2 AND ${activeOwner("$2")} ORDER BY o.created_at DESC,o.id DESC LIMIT 1`, [draftId(id), actor]);
+  return rows[0] as unknown as ExistingWebsitePayment || null;
+}
 export async function ownerDraft(q: Query, actor: string, id: string) {
   const rows = await q(
-    `SELECT ${fields} FROM client_website_drafts WHERE id=$1 AND created_by=$2 AND ${activeOwner("$2")}`,
+    `SELECT ${fields},EXISTS(SELECT 1 FROM business_websites w WHERE w.id=client_website_drafts.site_id AND w.organization_id=client_website_drafts.organization_id AND w.published=true) site_published FROM client_website_drafts WHERE id=$1 AND created_by=$2 AND ${activeOwner("$2")}`,
     [draftId(id), actor],
   );
   if (!rows[0]) throw Error("Website draft is unavailable.");

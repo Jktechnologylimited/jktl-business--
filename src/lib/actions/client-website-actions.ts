@@ -76,6 +76,21 @@ export async function revokeClientWebsiteInvitationAction(id: string) {
     return { ok: false as const, error: failureMessage(e) };
   }
 }
+/** Reconcile an existing order only; this never creates a quote or a charge. */
+export async function checkClientWebsitePaymentAction(id: string) {
+  try {
+    const actor = await service.websiteOwner();
+    await store.ownerDraft(query, actor.id, id);
+    const payment = await store.existingDraftPayment(query, actor.id, id);
+    if (!payment) throw Error("The draft has no existing payment to check.");
+    const { reconcileSalesPaymentAction } = await import("@/lib/actions/sales-actions");
+    const result = await reconcileSalesPaymentAction(payment.lead_id);
+    refresh();
+    return result;
+  } catch (e) {
+    return { ok: false as const, error: failureMessage(e) };
+  }
+}
 export async function checkInvitedWebsiteAddressAction(
   token: string,
   slug: string,

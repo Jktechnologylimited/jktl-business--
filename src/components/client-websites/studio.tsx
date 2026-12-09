@@ -27,12 +27,16 @@ import { addressSuggestions } from "@/lib/websites/model";
 import {
   businessTypes,
   draftIdentity,
+  websiteProgress,
+  websiteNextStep,
+  WEBSITE_PROGRESS,
+  type ExistingWebsitePayment,
   type DraftCard,
   type DraftDetail,
   type DraftInput,
 } from "@/lib/client-websites/model";
 import * as actions from "@/lib/actions/client-website-actions";
-import { formatShortDate } from "@/lib/format";
+import { formatShortDate, formatKobo } from "@/lib/format";
 const inputClass =
   "mt-2 block w-full rounded-lg border border-border bg-paper px-3 py-3 text-sm text-ink placeholder:text-ink-faint disabled:opacity-60";
 const buttonClass =
@@ -318,6 +322,7 @@ function Editor({ draft }: { draft: DraftDetail }) {
             Client website
           </p>
           <h2 className="mt-2 text-xl font-semibold">{draft.business_name}</h2>
+          <p className="mt-2 text-sm leading-6 text-ink-muted">{websiteNextStep(draft)}</p>
           <p className="mt-2 break-all text-sm text-ink-muted">
             {draft.owner_email}
           </p>
@@ -728,10 +733,12 @@ export function ClientWebsiteStudio({
   drafts,
   draft,
   create,
+  payment = null,
 }: {
   drafts: DraftCard[];
   draft: DraftDetail | null;
   create: boolean;
+  payment?: ExistingWebsitePayment | null;
 }) {
   return (
     <div className="space-y-5">
@@ -759,17 +766,15 @@ export function ClientWebsiteStudio({
                 <span
                   className={`mt-2 block text-xs ${d.state === "CLAIMED" ? "text-success" : d.state === "INVITED" ? "text-info" : "text-warning"}`}
                 >
-                  {d.state === "CLAIMED"
-                    ? "Client accepted"
-                    : d.state === "INVITED"
-                      ? "Invitation pending"
-                      : "Draft"}
+                  {websiteProgress(d) === "draft" ? "Draft" : WEBSITE_PROGRESS.find(([id]) => id === websiteProgress(d))?.[1]}
                 </span>
+                <span className="mt-2 block text-xs leading-5 text-ink-muted">{websiteNextStep(d)}</span>
               </Link>
             ))}
           </div>
         </nav>
       )}
+      {draft && payment && <ExistingPayment draftId={draft.id} payment={payment}/>}
       {draft ? (
         <Editor draft={draft} />
       ) : (
@@ -781,4 +786,24 @@ export function ClientWebsiteStudio({
       )}
     </div>
   );
+}
+
+function ExistingPayment({ draftId, payment }: { draftId: string; payment: ExistingWebsitePayment }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false), [message, setMessage] = useState("");
+  return <section className="space-y-3 rounded-xl border border-border bg-paper p-4">
+    <h2 className="font-semibold">Existing subscription payment</h2>
+    <p className="text-sm leading-6 text-ink-muted">{formatKobo(Number(payment.amount_kobo))} · Payment: {payment.status.replaceAll("_", " ")} · Website activation: {payment.activation_state.replaceAll("_", " ")}</p>
+    {payment.risk_hold && <p className="text-sm text-warning">This payment needs Owner review before activation.</p>}
+    <div className="flex flex-wrap gap-3">
+      <a href={`/sales-checkout/${payment.public_id}`} target="_blank" rel="noopener noreferrer" className={buttonClass}>Open existing payment</a>
+      <button disabled={busy} type="button" className={buttonClass} onClick={async () => {
+        setBusy(true); setMessage("");
+        try { const result = await actions.checkClientWebsitePaymentAction(draftId); setMessage(result.ok ? "Payment check completed. Saved status refreshed." : result.error || "Payment could not be checked."); router.refresh(); }
+        catch { setMessage("Could not confirm the payment status. Check the saved payment before trying again."); }
+        finally { setBusy(false); }
+      }}>{busy ? "Checking payment…" : "Check existing payment"}</button>
+    </div>
+    {message && <p role="status" className="text-sm leading-6">{message}</p>}
+  </section>;
 }

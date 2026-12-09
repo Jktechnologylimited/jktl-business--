@@ -13,6 +13,7 @@ import { initializeDomainPayment, verifyTransaction, isPaystackConfigured } from
 import { clean, email, uuid } from "./model";
 import { currentCampaign, getLead, activeOwner, addEvent } from "./store";
 import { recordVerifiedSale, recordSaleRisk, activateSaleForDraft } from "./payments";
+import { SALES_ENGINE_ENABLED } from "./availability";
 
 export const query = (text: string, params: unknown[] = []) => getSql().query(text, params);
 export const origin = () => (process.env.NEXT_PUBLIC_APP_URL || "https://business.jktl.com.ng").replace(/\/$/, "");
@@ -20,6 +21,8 @@ export const paymentsConfigured = () => isPaystackConfigured();
 export async function operator(action: string, cap = 60) {
   const prepare = ["import", "edit", "queue", "generate-demo", "process", "retry", "preview", "message", "save-message", "submit-review", "discovery", "place-reference"];
   const actor = await requireAdminCapability(prepare.includes(action) ? "prepare_sales_leads" : action === "review" ? "review_sales_leads" : "run_lead_engine");
+  if (!SALES_ENGINE_ENABLED && !["reconcile", "close-unused-order"].includes(action))
+    throw Error("Use Client websites. The separate Sales Engine is disabled.");
   await authRateLimit(actor.id, "sales-" + action, cap, 3600);
   return actor;
 }

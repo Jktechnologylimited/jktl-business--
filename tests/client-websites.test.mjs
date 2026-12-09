@@ -110,6 +110,44 @@ const newClaim = (tokenHash) => ({
   passwordHash: "TEST-PASSWORD-HASH",
 });
 
+test("progress counts cover every owner draft, reflect saved changes and live publishing, and keep filters and tenants isolated", async () => {
+  const {db,q} = await fixture();
+  try {
+    const seed = await store.createDraft(q, actor, input);
+    await q(`INSERT INTO client_website_drafts(created_by,business_name,owner_name,owner_email,preferred_subdomain,template_id,document)
+      SELECT created_by,'Counted client '||n,owner_name,owner_email,preferred_subdomain,template_id,document FROM client_website_drafts CROSS JOIN generate_series(1,27) n WHERE id=$1`, [seed]);
+    await store.createDraft(q, other, {...input,businessName:'Another owner’s private client'});
+    const pending=(await q(`SELECT id FROM client_website_drafts WHERE created_by=$1 AND id<>$2 ORDER BY id LIMIT 1`,[actor,seed]))[0].id;
+    await store.setPreview(q,actor,seed,hash('counted-preview'));
+    await store.prepareInvitation(q,actor,pending,0,hash('counted-invitation'));
+    await store.invitationDelivery(q,actor,pending,hash('counted-invitation'),'UNKNOWN');
+    const handed=await prepared(q,{email:'handed@example.test',subdomain:'handed-client'});
+    const first=await claim.claimWebsite(q,{...newClaim(handed.tokenHash),subdomain:'handed-client'});
+    const live=await prepared(q,{email:'published@example.test',subdomain:'published-client'});
+    const second=await claim.claimWebsite(q,{...newClaim(live.tokenHash),subdomain:'published-client'});
+    await q('UPDATE business_websites SET published=true WHERE id=$1',[second.siteId]);
+    assert.deepEqual(await store.draftProgressCounts(q,actor),{total:30,draft:26,preview:1,invited:1,handed_over:1,published:1,attention:1});
+    const page=await store.listDrafts(q,actor,0,'draft');assert.equal(page.drafts.length,25);assert.equal(page.hasMore,true);
+    assert.equal((await store.listDrafts(q,actor,1,'draft')).drafts.length,1);
+    assert.equal((await store.listDrafts(q,actor,0,'preview')).drafts[0].id,seed);
+    assert.equal((await store.listDrafts(q,actor,0,'attention')).drafts[0].id,pending);
+    assert.equal(model.websiteProgress((await store.listDrafts(q,actor,0,'published')).drafts[0]),'published');
+    await q('UPDATE client_website_drafts SET preview_expires_at=now()-interval \'1 minute\' WHERE id=$1',[seed]);
+    assert.equal((await store.draftProgressCounts(q,actor)).preview,0);
+    assert.equal((await store.draftProgressCounts(q,actor)).attention,2);
+    // A corrupt cross-tenant site reference must never count another tenant’s published site.
+    await q('UPDATE client_website_drafts SET site_id=$2 WHERE id=$1',[handed.id,second.siteId]);
+    assert.equal((await store.draftProgressCounts(q,actor)).published,1);
+    assert.equal((await store.ownerDraft(q,actor,handed.id)).site_published,false);
+    assert.equal((await q('SELECT published FROM business_websites WHERE id=$1',[first.siteId]))[0].published,false);
+    assert.equal((await store.draftProgressCounts(q,other)).total,1);
+    assert.equal((await store.draftProgressCounts(q,support)).total,0);
+    await q('UPDATE admin_users SET disabled_at=now() WHERE id=$1',[actor]);
+    assert.equal((await store.draftProgressCounts(q,actor)).total,0);
+    assert.deepEqual((await store.listDrafts(q,actor)).drafts,[]);
+  } finally { await db.close(); }
+});
+
 test("handover works against the complete existing migration schema, including the shared address registry", async () => {
   const db = new PGlite();
   try {
@@ -242,6 +280,22 @@ test("only the owner receives the client website workspace; invitation login car
       ),
       null,
     );
+});
+
+test("retired sales routes authenticate and redirect to a permitted workspace without reading archived leads", async () => {
+  let session=null;
+  const navigation={redirect:href=>{throw Error('redirect:'+href);}};
+  const guard=load('../src/lib/admin-page-guard.ts',{
+    'server-only':{},'next/navigation':navigation,
+    './admin-session':{getAdminSession:async()=>session},'./admin-permissions':permissions,
+  });
+  for(const route of ['prospects/page.tsx','prospects/outreach/page.tsx']){
+    const page=load('../src/app/admin/(command)/'+route,{'next/navigation':navigation,'@/lib/admin-page-guard':guard}).default;
+    for(const [role,expected] of [[null,'/admin/login'],['owner','/admin/client-websites'],['support','/admin/support'],['executive_associate','/admin/team/structure']]){
+      session=role?{id:actor,role,permissions:{}}:null;
+      await assert.rejects(()=>page({searchParams:Promise.resolve({view:'legacy'})}),error=>error.message==='redirect:'+expected);
+    }
+  }
 });
 test("draft validation bounds contact/content fields and retains exact template identifiers", () => {
   assert.equal(

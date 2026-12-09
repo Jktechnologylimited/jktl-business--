@@ -38,6 +38,7 @@ async function fixture() {
   await db.exec(readFileSync(new URL("083_sales_engine.sql", migrationRoot), "utf8"));
   const actor = { id: randomUUID(), role: "owner", name: "Owner", permissions: {} }, support = randomUUID();
   await q(`INSERT INTO admin_users(id,name,email,password_hash,role) VALUES($1,'Owner','owner@example.test','test','owner'),($2,'Support','support@example.test','test','support')`, [actor.id, support]);
+  const availability = { SALES_ENGINE_ENABLED: true }; // Exercise retained payment/workflow compatibility explicitly.
   let allowed = true, initCalls = 0, currentActor = actor;
   const notices = [], provider = { configured: true, ambiguous: false, result: null }, invalidations = [], usage = [], afterJobs = [];
   const ai = { enabled: false, result: null, calls: 0, requests: [], before: null };
@@ -47,6 +48,7 @@ async function fixture() {
     return data.text ? { ok:true,content:JSON.stringify({text:data.text}),toolCalls:[],usage:{inputTokens:20,cachedInputTokens:0,outputTokens:20},model:'explicit-test-fixture',latencyMs:0,finishReason:'stop' } : ai.result || { ok:false,error:'Explicit fixture provider failure',retryable:true };
   } };
   const service = load("src/lib/sales/service.ts", {
+    "./availability": availability,
     "server-only": {}, "@/lib/db/client": { getSql: () => ({ query: q }) },
     "@/lib/admin-session": { requireAdminCapability: async cap => { const row=(await q("SELECT id,name,role,permission_overrides FROM admin_users WHERE id=$1 AND disabled_at IS NULL AND staff_revoked_at IS NULL",[currentActor.id]))[0]; if (!allowed || !row || !adminPermissions.can(row.role,cap,row.permission_overrides || {})) throw Error("Unauthorized"); return {...row,permissions:row.permission_overrides || {}}; } },
     "@/lib/security/auth-rate-limit": { authRateLimit: async () => {} },
@@ -56,6 +58,7 @@ async function fixture() {
     "./model": model, "./store": store, "./payments": payments, "./outreach": outreach, "./authority": authority, "@/lib/admin-permissions": adminPermissions, "next/cache": { revalidatePath: path => invalidations.push(path) },
   });
   const jobs = load("src/lib/sales/jobs.ts", {
+    "./availability": availability,
     "server-only": {}, "node:crypto": { randomUUID },
     "@/lib/deepseek": aiTransport,
     "@/lib/ai/pricing": { aiUsageCostKobo: () => 0 },
@@ -91,7 +94,7 @@ async function fixture() {
     const data = { status: "success", reference: order.reference, id: "12345" + Math.floor(Math.random()*1000000), currency: "NGN", amount: Number(order.amount_kobo), paid_at: new Date().toISOString(), metadata: { type: "sales_plan", orderId: order.id, planId: order.plan_id }, customer: { email: order.payer_email, customer_code: "CUS_fixture" } };
     return { order, data };
   }
-  return { db, q, actor, support, service, jobs, actions, notices, provider, invalidations, usage, ai, afterJobs, add, permitted, contacted, prepared, paidOrder, as: value => { currentActor = value; }, initCalls: () => initCalls, deny: () => { allowed = false; } };
+  return { db, q, actor, support, service, jobs, actions, availability, notices, provider, invalidations, usage, ai, afterJobs, add, permitted, contacted, prepared, paidOrder, as: value => { currentActor = value; }, initCalls: () => initCalls, deny: () => { allowed = false; } };
 }
 
 function aiFixture(name) {
@@ -109,6 +112,38 @@ function aiFixture(name) {
     seoDescription:`Explore personal skin care at ${name}, with clear information about the options available and an invitation to discuss your questions.`,
   }),toolCalls:[],usage:{inputTokens:200,cachedInputTokens:0,outputTokens:350},model:'explicit-test-fixture',latencyMs:0,finishReason:'stop' };
 }
+
+test("disabled sales blocks new actions and demo jobs while existing checkout, payment checks, invitations and paid activation continue", async () => {
+  assert.equal(load('src/lib/sales/availability.ts').SALES_ENGINE_ENABLED,false);
+  const f=await fixture();
+  try {
+    const {row,draft,token}=await f.prepared('801');
+    const pending=await f.permitted(await f.add('802'));
+    await store.queueDemos(f.q,f.actor.id,[pending.id],true);
+    f.availability.SALES_ENGINE_ENABLED=false;
+    await assert.rejects(()=>f.service.operator('generate-demo'),/disabled/);
+    const blocked=await f.actions.importSalesLeadsAction([lead('803')],'Authorized fixture',true);
+    assert.equal(blocked.ok,false);assert.match(blocked.error,/Client websites/);
+    const {order,data}=await f.paidOrder(token); // Existing customer checkout remains available.
+    f.provider.result=data;
+    assert.equal((await f.actions.reconcileSalesPaymentAction(row.id)).ok,true);
+    const visible=await draftStore.existingDraftPayment(f.q,f.actor.id,draft);
+    assert.equal(visible.status,'paid');assert.equal(visible.public_id,token);
+    assert.equal(await draftStore.existingDraftPayment(f.q,f.support,draft),null);
+    const otherOwner=randomUUID();
+    await f.q(`INSERT INTO admin_users(id,name,email,password_hash,role) VALUES($1,'Other owner','other-owner@example.test','test','owner')`,[otherOwner]);
+    assert.equal(await draftStore.existingDraftPayment(f.q,otherOwner,draft),null);
+    await f.jobs.runSalesJobs();assert.equal(f.notices.length,1);
+    assert.deepEqual((await f.q(`SELECT status,attempts FROM sales_jobs WHERE prospect_id=$1 AND kind='demo'`,[pending.id]))[0],{status:'pending',attempts:0});
+    assert.equal(f.ai.calls,0);
+    const accepted=await claim.claimWebsite(f.q,{hash:f.notices[0].hash,revision:0,subdomain:'retained-paid-client',siteId:randomUUID(),userId:randomUUID(),organizationId:randomUUID(),passwordHash:'test-only-hash'});
+    await f.jobs.runSalesOrderJobs(order.reference);
+    assert.equal((await f.q('SELECT published FROM business_websites WHERE id=$1',[accepted.siteId]))[0].published,true);
+    assert.equal((await f.q('SELECT activation_state FROM sales_orders WHERE id=$1',[order.id]))[0].activation_state,'active');
+    await f.jobs.runSalesOrderJobs(order.reference);assert.equal(f.notices.length,1);
+    assert.equal(f.initCalls(),1,'Existing payment verification must never initialize a second charge');
+  } finally { await f.db.close(); }
+});
 
 async function teamMember(f, role, permissions = {}) {
   const id = randomUUID();

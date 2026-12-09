@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { guardAdminPage } from "@/lib/admin-page-guard";
-import { listDrafts, ownerDraft } from "@/lib/client-websites/store";
+import { listDrafts, ownerDraft, draftProgressCounts, existingDraftPayment } from "@/lib/client-websites/store";
+import { websiteProgressFilter } from "@/lib/client-websites/model";
+import { ClientWebsiteProgress } from "@/components/client-websites/progress";
 import { query } from "@/lib/custom/service";
 import { ClientWebsiteStudio } from "@/components/client-websites/studio";
 import { WorkspaceUnavailable } from "@/components/admin/workspace-unavailable";
@@ -8,18 +10,22 @@ export const dynamic = "force-dynamic";
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ id?: string; p?: string; new?: string }>;
+  searchParams: Promise<{ id?: string; p?: string; new?: string; progress?: string }>;
 }) {
   const actor = await guardAdminPage("manage_client_websites"),
     params = await searchParams;
   const page = /^\d{1,4}$/.test(params.p || "") ? Number(params.p) : 0;
+  const filter = websiteProgressFilter(params.progress);
+  const pageHref = (p: number) => `/admin/client-websites?${new URLSearchParams({p:String(p), ...(filter ? {progress:filter} : {})})}`;
   let data;
   try {
     data = await Promise.all([
-      listDrafts(query, actor.id, page),
+      listDrafts(query, actor.id, page, filter),
       params.id
         ? ownerDraft(query, actor.id, params.id)
         : Promise.resolve(null),
+      draftProgressCounts(query, actor.id),
+      params.id ? existingDraftPayment(query, actor.id, params.id) : Promise.resolve(null),
     ]);
   } catch {
     return (
@@ -29,15 +35,15 @@ export default async function Page({
       />
     );
   }
-  const [list, draft] = data;
+  const [list, draft, counts, payment] = data;
   return (
     <div className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold">Client websites</h1>
           <p className="mt-2 max-w-2xl text-sm leading-7 text-ink-muted">
-            Build from a JKTL template, share a view-only preview, then invite
-            the owner to manage their website.
+            Start here: build from a template, share a preview and hand the
+            website over to the client. Track each website’s progress below.
           </p>
         </div>
         <Link
@@ -48,11 +54,14 @@ export default async function Page({
           Create client website
         </Link>
       </header>
+      <ClientWebsiteProgress counts={counts} filter={filter}/>
+      {!draft && !list.drafts.length && counts.total > 0 && <p className="rounded-lg border border-border p-4 text-sm text-ink-muted">No websites on this page match the selected stage. Use All websites to see your other clients.</p>}
       <ClientWebsiteStudio
         key={draft?.id || (params.new === "1" ? "new" : "list")}
         drafts={list.drafts}
         draft={draft}
-        create={params.new === "1" || !list.drafts.length}
+        payment={payment}
+        create={params.new === "1" || counts.total === 0}
       />
       {(page > 0 || list.hasMore) && (
         <nav
@@ -61,7 +70,7 @@ export default async function Page({
         >
           {page > 0 ? (
             <Link
-              href={`/admin/client-websites?p=${page - 1}`}
+              href={pageHref(page - 1)}
               prefetch={false}
             >
               Previous clients
@@ -71,7 +80,7 @@ export default async function Page({
           )}
           {list.hasMore && (
             <Link
-              href={`/admin/client-websites?p=${page + 1}`}
+              href={pageHref(page + 1)}
               prefetch={false}
             >
               More clients

@@ -1,5 +1,7 @@
 # Internal JKTL Sales Engine
 
+**Current status:** the separate Sales Engine is disabled. The Owner starts in Client websites (`/admin/client-websites`) for preparation, previews, progress and handover. New Sales Engine actions, demo jobs and prospect outreach are paused. Existing customer checkout links, verified payment handling and paid invitation/activation jobs continue. The details below document the retained implementation.
+
 Implementation prepared on 7 December 2026 (WAT). Consult GitHub/Vercel release history for current deployment status.
 
 ## Where it lives

@@ -170,7 +170,7 @@ test("credential actions are owner-level, not affiliate-manager level", () => {
 });
 
 test("restricted company finance access never creates a sign-in redirect loop",()=>{
- assert.equal(adminLandingPath('owner'),'/admin/insights');
+ assert.equal(adminLandingPath('owner'),'/admin/client-websites');
  assert.equal(adminLandingPath('analyst'),'/admin/knowledge');
  assert.equal(adminLandingPath('analyst',{view_company_finance:true}),'/admin/insights');
  assert.equal(adminLandingPath('affiliate_manager'),'/admin/affiliates');

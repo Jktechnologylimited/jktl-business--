@@ -39,9 +39,9 @@ export default async function Page({
         : [];
     return (
       <div className="space-y-5 text-ink">
-        <h2 className="text-2xl font-semibold">Assigned acquisition leads</h2><Link href="/admin/prospects" prefetch={false} className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 py-2 text-on-primary">Prepare leads in Sales Engine</Link>
+        <h2 className="text-2xl font-semibold">Assigned acquisition leads</h2>{a.role === "owner" && <Link href="/admin/client-websites" prefetch={false} className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 py-2 text-on-primary">Open Client websites</Link>}
         <p>
-          Use Sales Engine for website demonstrations, draft messages and outreach review. These earlier assigned leads remain available for qualification. The owner handles external outreach.
+          Record business opportunities and their confirmed needs here. The Owner prepares template websites, shares previews and handles client invitations in Client websites.
         </p>
         <ActionForm
           action={createGrowthLeadAction}

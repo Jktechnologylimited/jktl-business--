@@ -198,7 +198,7 @@ export const ROLE_LABEL: Record<AdminRole, string> = {
 
 export const ROLE_DESCRIPTION: Record<AdminRole, string> = {
   executive_associate:
-    "Coordinate operations, support, communications and reports. Review prepared sales leads and assign outreach to the owner. No external sales outreach, payouts, financial changes, credentials or team management.",
+    "Coordinate operations, support, communications and reports. No external sales outreach, payouts, financial changes, credentials or team management.",
   growth_gaming_lead:
     "Marketing execution, customer acquisition, affiliate and partner growth, community engagement, and approved JKTL Games content. No financial, infrastructure or team management authority.",
   support:
@@ -208,7 +208,7 @@ export const ROLE_DESCRIPTION: Record<AdminRole, string> = {
   editor:
     "Review assigned content and publish approved Blog and Columns. Official releases and sensitive updates require extra permission and Owner authorization.",
   owner:
-    "Everything: businesses, broadcasts, the lead engine, money and team accounts.",
+    "Everything: businesses, broadcasts, money and team accounts.",
   affiliate_manager:
     "The partner programme: approve or decline applications, record payouts, and see the reports.",
   analyst:
@@ -220,6 +220,7 @@ export function adminLandingPath(
   role: AdminRole,
   permissions: Record<string, boolean> = {},
 ) {
+  if (role === "owner") return "/admin/client-websites";
   if (can(role, "view_company_finance", permissions)) return "/admin/insights";
   if (role === "executive_associate") return "/admin/team/structure";
   if (can(role, "growth_workspace", permissions)) return "/admin/growth";
@@ -231,7 +232,7 @@ export function adminLandingPath(
     : "/admin/login";
 }
 /** Owner's default; use adminLandingPath for authenticated role routing. */
-export const LANDING_PATH = "/admin/insights";
+export const LANDING_PATH = "/admin/client-websites";
 
 export interface AdminNavItem {
   href: string;
@@ -243,9 +244,8 @@ export interface AdminNavItem {
 /**
  * The navigation, filtered by capability.
  *
- * Order is by how often an operator needs it, which is not the same as the order
- * the pages were built in: insights first because it is where you find out what
- * needs attention, then the queues.
+ * The grouped workspace puts Client websites first for the Owner; other tools
+ * remain reachable according to their existing capabilities.
  */
 export const ADMIN_NAV: AdminNavItem[] = [
   {
@@ -350,12 +350,6 @@ export const ADMIN_NAV: AdminNavItem[] = [
     capability: "manage_affiliates",
   },
   { href: "/admin", label: "Businesses", capability: "view_businesses" },
-  {
-    href: "/admin/prospects",
-    label: "Sales Engine",
-    capability: "view_sales_workspace",
-  },
-  { href: "/admin/prospects/outreach", label: "Outreach Queue", capability: "view_sales_workspace" },
   {
     href: "/admin/broadcasts",
     label: "Broadcasts",
