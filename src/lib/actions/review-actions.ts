@@ -2,6 +2,8 @@
 import { member, query, rate } from "@/lib/support/service";
 import { requireAdminCapability } from "@/lib/admin-session";
 import { id, text, publicError } from "@/lib/support/model";
+import { revalidateTag } from "next/cache";
+import { PUBLIC_REVIEWS_TAG } from "@/lib/reviews/model";
 export async function reviewHomeAction() {
   const s = await member(true);
   const eligibility = (
@@ -79,6 +81,7 @@ async function withdrawBusinessReviewActionCore(reviewId: string) {
     [id(reviewId), s.organizationId, s.userId],
   );
   if (!r.length) throw Error("Review unavailable.");
+  revalidateTag(PUBLIC_REVIEWS_TAG, { expire: 0 });
   return { ok: true as const };
 }
 export async function adminReviewsAction() {
@@ -99,6 +102,7 @@ async function moderateReviewActionCore(reviewId: string, publish: boolean) {
     throw Error(
       "Publication requires current customer consent. Withdrawn reviews cannot be republished.",
     );
+  revalidateTag(PUBLIC_REVIEWS_TAG, { expire: 0 });
   return { ok: true as const };
 }
 

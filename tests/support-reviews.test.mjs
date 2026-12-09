@@ -7,6 +7,7 @@ import { PGlite } from "@electric-sql/pglite";
 import * as model from "../src/lib/support/model.ts";
 
 import { can, navFor, normaliseRole } from "../src/lib/admin-permissions.ts";
+import * as reviewModel from "../src/lib/reviews/model.ts";
 const require = createRequire(import.meta.url);
 function load(file, deps) {
   const m = { exports: {} };
@@ -184,10 +185,13 @@ test("Support permissions, handoff, customer consent, reviews and push use actua
       }),
     },
   });
+  const expiredReviewTags = [];
   const reviews = load("../src/lib/actions/review-actions.ts", {
     "@/lib/support/service": service,
     "@/lib/admin-session": { requireAdminCapability: cap },
     "@/lib/support/model": model,
+    "@/lib/reviews/model": reviewModel,
+    "next/cache": { revalidateTag: (...args) => expiredReviewTags.push(args) },
   });
   await t.test(
     "project support uses the shared inbox and excludes foreign/internal context",
@@ -563,7 +567,12 @@ test("Support permissions, handoff, customer consent, reviews and push use actua
       )[0];
       assert.equal(published.quote, r.quote);
       const publicApi = load("../src/app/api/public/reviews/route.ts", {
-        "@/lib/support/service": { query: q },
+        "@/lib/reviews/public": load("../src/lib/reviews/public.ts", {
+          "server-only": {},
+          "next/cache": { unstable_cache: fn => fn },
+          "@/lib/db/client": { getSql: () => ({ query: q }) },
+          "./model": reviewModel,
+        }),
       });
       const feed = await (await publicApi.GET()).json();
       assert.deepEqual(Object.keys(feed.reviews[0]).sort(), [
@@ -581,6 +590,11 @@ test("Support permissions, handoff, customer consent, reviews and push use actua
       );
       session = { organizationId: other, userId: otherUser };
       assert.equal((await reviews.withdrawBusinessReviewAction(r.id)).ok, true);
+      assert.deepEqual(expiredReviewTags, [
+        [reviewModel.PUBLIC_REVIEWS_TAG, { expire: 0 }],
+        [reviewModel.PUBLIC_REVIEWS_TAG, { expire: 0 }],
+      ]);
+      assert.deepEqual((await (await publicApi.GET()).json()).reviews, []);
       assert.equal((await reviews.moderateReviewAction(r.id, true)).ok, false);
       assert.equal(
         (

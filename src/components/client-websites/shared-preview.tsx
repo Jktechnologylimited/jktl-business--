@@ -1,5 +1,7 @@
 "use client";
 import { TemplateCanvas } from "@/components/templates/TemplateCanvas";
+import { DemoProof } from "./demo-proof";
+import type { PublicReview } from "@/lib/reviews/model";
 import {
   getWebsiteTemplate,
   type WebsiteDocument,
@@ -8,10 +10,12 @@ export function SharedWebsitePreview({
   name,
   templateId,
   document,
+  reviews = [],
 }: {
   name: string;
   templateId: string;
   document: WebsiteDocument;
+  reviews?: PublicReview[];
 }) {
   const template = getWebsiteTemplate(templateId);
   if (!template) return null;
@@ -24,7 +28,7 @@ export function SharedWebsitePreview({
         <h1 className="mt-2 text-2xl font-semibold text-ink">{name}</h1>
         <p className="mt-3 text-sm leading-7 text-ink-muted">
           Explore the pages and switch between desktop and mobile. This is a
-          draft preview; forms, payments and external links are disabled.
+          draft preview; forms, payments and external links within the demo are disabled.
           Account access is provided separately.
         </p>
       </header>
@@ -36,6 +40,7 @@ export function SharedWebsitePreview({
         allowNavigation
         title={`${name} — website preview`}
       />
+      <DemoProof reviews={reviews} />
     </div>
   );
 }

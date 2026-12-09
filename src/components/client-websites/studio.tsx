@@ -37,6 +37,7 @@ import {
 } from "@/lib/client-websites/model";
 import * as actions from "@/lib/actions/client-website-actions";
 import { formatShortDate, formatKobo } from "@/lib/format";
+import { ClientLogoField } from "./logo-field";
 const inputClass =
   "mt-2 block w-full rounded-lg border border-border bg-paper px-3 py-3 text-sm text-ink placeholder:text-ink-faint disabled:opacity-60";
 const buttonClass =
@@ -74,9 +75,13 @@ const initialInput = (draft?: DraftDetail): DraftInput =>
 function ContactFields({
   value,
   change,
+  onLogoUploading,
+  disabled = false,
 }: {
   value: DraftInput;
   change: (key: keyof DraftInput, value: string) => void;
+  onLogoUploading: (uploading: boolean) => void;
+  disabled?: boolean;
 }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
@@ -126,8 +131,8 @@ function ContactFields({
         />
       </label>
       <p className="text-xs leading-6 text-ink-muted sm:col-span-2">The owner’s email is used for the private invitation. The logo and business contact details below appear on the website. Confirm your services, prices and business policies before publishing.</p>
+      <ClientLogoField value={value.logoUrl || ""} businessName={value.businessName} onChange={url=>change("logoUrl",url)} onUploadingChange={onLogoUploading} disabled={disabled}/>
       {([
-        ["logoUrl", "Logo image URL (optional)", "https://yourbusiness.com/logo.png", 2000, "url"],
         ["businessEmail", "Public business email (optional)", "hello@yourbusiness.com", 254, "email"],
         ["address", "Street address (optional)", "Business street address", 300, "text"],
         ["city", "City (optional)", "City or town", 100, "text"],
@@ -172,6 +177,7 @@ function NewWebsite() {
     [value, setValue] = useState<DraftInput>(() => initialInput()),
     [manualAddress, setManualAddress] = useState(false),
     [busy, setBusy] = useState(false),
+    [uploadingLogo, setUploadingLogo] = useState(false),
     [error, setError] = useState("");
   function change(key: keyof DraftInput, next: string) {
     if (key === "subdomain") setManualAddress(true);
@@ -194,7 +200,7 @@ function NewWebsite() {
         className="mt-6 space-y-5"
         onSubmit={async (e) => {
           e.preventDefault();
-          if (busy) return;
+          if (busy || uploadingLogo) return;
           setBusy(true);
           setError("");
           try {
@@ -209,7 +215,7 @@ function NewWebsite() {
           }
         }}
       >
-        <ContactFields value={value} change={change} />
+        <ContactFields value={value} change={change} onLogoUploading={setUploadingLogo} disabled={busy}/>
         <label className="block text-sm font-medium">
           JKTL template
           <select
@@ -232,17 +238,17 @@ function NewWebsite() {
           </p>
         )}
         <button
-          disabled={busy}
+          disabled={busy || uploadingLogo}
           className={`${buttonClass} bg-primary text-on-primary`}
         >
-          {busy && (
+          {(busy || uploadingLogo) && (
             <LoaderCircle
               size={16}
               className="animate-spin"
               aria-hidden="true"
             />
           )}
-          {busy ? "Creating draft…" : "Create draft & start editing"}
+          {uploadingLogo ? "Uploading logo…" : busy ? "Creating draft…" : "Create draft & start editing"}
         </button>
       </form>
     </section>
@@ -264,6 +270,7 @@ function Editor({ draft }: { draft: DraftDetail }) {
       dirty: false,
     });
   const [busy, setBusy] = useState(false),
+    [uploadingLogo, setUploadingLogo] = useState(false),
     [error, setError] = useState(""),
     [message, setMessage] = useState(""),
     [previewUrl, setPreviewUrl] = useState(""),
@@ -282,7 +289,7 @@ function Editor({ draft }: { draft: DraftDetail }) {
     success: string,
     refreshOnFailure = false,
   ) {
-    if (busy) return;
+    if (busy || uploadingLogo) return;
     setBusy(true);
     setError("");
     setMessage("");
@@ -350,6 +357,7 @@ function Editor({ draft }: { draft: DraftDetail }) {
             type="button"
             key={id}
             onClick={() => setTab(id)}
+            disabled={busy || uploadingLogo}
             aria-current={tab === id ? "step" : undefined}
             className={`${buttonClass} ${tab === id ? "bg-primary text-on-primary" : "bg-surface"}`}
           >
@@ -415,13 +423,13 @@ function Editor({ draft }: { draft: DraftDetail }) {
                   changing the website or owner details.
                 </p>
               )}
-              <fieldset disabled={locked || busy} className="space-y-6">
+              <fieldset disabled={locked || busy || uploadingLogo} className="space-y-6">
                 <details>
                   <summary className="cursor-pointer font-semibold">
                     Business & owner details
                   </summary>
                   <div className="mt-5">
-                    <ContactFields value={editing.value} change={change} />
+                    <ContactFields value={editing.value} change={change} onLogoUploading={setUploadingLogo} disabled={locked || busy}/>
                   </div>
                 </details>
                 <details>
@@ -490,7 +498,7 @@ function Editor({ draft }: { draft: DraftDetail }) {
               </fieldset>
               <button
                 type="button"
-                disabled={locked || busy || !editing.dirty}
+                disabled={locked || busy || uploadingLogo || !editing.dirty}
                 className={`${buttonClass} bg-primary text-on-primary`}
                 onClick={() =>
                   void run(
@@ -546,7 +554,7 @@ function Editor({ draft }: { draft: DraftDetail }) {
               <div className="flex flex-wrap gap-3">
                 <button
                   className={`${buttonClass} bg-primary text-on-primary`}
-                  disabled={busy || editing.dirty}
+                  disabled={busy || uploadingLogo || editing.dirty}
                   onClick={() => {
                     if (
                       draft.preview_active &&
@@ -699,7 +707,7 @@ function Editor({ draft }: { draft: DraftDetail }) {
               ) : (
                 <button
                   className={`${buttonClass} bg-primary text-on-primary`}
-                  disabled={busy || editing.dirty}
+                  disabled={busy || uploadingLogo || editing.dirty}
                   onClick={() => {
                     if (
                       !window.confirm(

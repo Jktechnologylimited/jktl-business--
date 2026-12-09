@@ -43,6 +43,7 @@ const actions = file(
   `
 import{templateDraft}from ${JSON.stringify(path.join(root, "src/lib/website-templates.ts"))};
 export const draftId='10000000-0000-4000-8000-000000000001',siteId='10000000-0000-4000-8000-000000000002',token='a'.repeat(64),organizationId='10000000-0000-4000-8000-000000000003';
+export async function uploadClientLogoAction(data){window.logoUploads=(window.logoUploads||0)+1;window.logoFilename=data.get('file').name;if(window.logoFail)return{ok:false,error:'Logo upload could not be completed. Please try again.'};if(window.holdLogoUpload)return new Promise(resolve=>{window.finishLogoUpload=()=>{window.holdLogoUpload=false;resolve({ok:true,url:'https://logos.example.test/client-logo.png'})}});return{ok:true,url:'https://logos.example.test/client-logo.png'};}
 export function reset(){window.fixture={draft:{id:draftId,business_name:'Cedar Health Clinic',owner_name:'Client Owner',owner_email:'client@example.test',phone:'',business_type:'general',preferred_subdomain:'cedar-health',template_id:'law-firm',document:templateDraft('law-firm','Cedar Health Clinic'),revision:0,state:'DRAFT',invite_delivery:'NOT_SENT',preview_active:false,preview_expires_at:null,invite_expires_at:null,organization_id:null,site_id:null},delivery:'ACCEPTED'};}
 const draft=()=>window.fixture.draft;
 export async function createClientWebsiteAction(input){window.createdInput=input;Object.assign(draft(),{business_name:input.businessName,owner_name:input.ownerName,owner_email:input.email,preferred_subdomain:input.subdomain,template_id:input.templateId,phone:input.phone,business_type:input.businessType,document:templateDraft(input.templateId,input.businessName,{logoUrl:input.logoUrl,email:input.businessEmail,phone:input.phone,address:input.address,city:input.city,state:input.state})});return{ok:true,id:draftId};}
@@ -69,7 +70,7 @@ import{ClientWebsiteInvitation}from ${JSON.stringify(path.join(root, "src/compon
 import{reset,token,organizationId}from'./actions.js';reset();
 function Screen(){const[version,render]=useState(0);useEffect(()=>{const listener=()=>render(x=>x+1);window.addEventListener('fixture-change',listener);return()=>window.removeEventListener('fixture-change',listener)},[]);const params=new URLSearchParams(location.search),mode=params.get('view'),draft=window.fixture.draft,account=params.get('account');
 if(location.pathname.startsWith('/business/website/template'))return <h1>Website editor fixture</h1>;
-if(mode==='preview'||location.pathname.startsWith('/website-preview/'))return <SharedWebsitePreview name={draft.business_name} templateId={draft.template_id} document={draft.document}/>;
+if(mode==='preview'||location.pathname.startsWith('/website-preview/'))return <SharedWebsitePreview name={draft.business_name} templateId={draft.template_id} document={draft.document} reviews={params.has('noReviews')?[]:[{id:'fixture-review',quote:'Fixture feedback only: the setup was easy to follow.',display_name:'Fixture Reviewer',company:'Fixture Business',rating:5,milestone:'website'}]}/>;
 if(mode==='invitation')return <main className="mx-auto max-w-2xl px-5 py-10"><ClientWebsiteInvitation token={token} name={draft.business_name} email={draft.owner_email} subdomain="cedar-health" accountExists={Boolean(account)} expiresAt="2026-12-08T13:00:00.000Z" account={account==='owner'?{email:draft.owner_email,currentOrganization:organizationId,organizations:[{id:organizationId,name:'Existing business'}]}:account==='wrong'?{email:'other@example.test',currentOrganization:organizationId,organizations:[]}:null}/></main>;
 const counts={total:params.has('new')?0:1,draft:0,preview:0,invited:0,handed_over:0,published:0,attention:0};if(!params.has('new'))counts[websiteProgress(draft)]=1;
 return <main className="mx-auto max-w-6xl px-4 py-6"><h1 className="mb-5 text-2xl font-semibold">Client websites</h1><ClientWebsiteProgress counts={counts}/><ClientWebsiteStudio key={params.has('new')?'new':'edit'} drafts={params.has('new')?[]:[draft]} draft={params.has('new')?null:draft} create={params.has('new')} payment={params.has('payment')?{lead_id: draft.id, public_id: draft.id,status:"paid",activation_state:"awaiting_acceptance",amount_kobo:15000000,risk_hold:false}:null}/></main>;}
@@ -116,6 +117,7 @@ require("next/dist/compiled/webpack/webpack").webpack(
         "next/navigation": router,
         "@/lib/store": store,
         "@/lib/actions/client-website-actions": actions,
+        "@/lib/actions/client-logo-actions": actions,
         "@": path.join(root, "src"),
       },
     },
@@ -127,11 +129,15 @@ require("next/dist/compiled/webpack/webpack").webpack(
       process.exitCode = 1;
       return;
     }
+    const cssRoot = [".next/static/css", ".next/static/chunks"]
+      .map(folder => path.join(root, folder))
+      .find(folder => fs.existsSync(folder) && fs.readdirSync(folder).some(name => name.endsWith(".css")));
+    if (!cssRoot) throw Error("Run a production build before browser checks; compiled styles are missing.");
     const css = fs
-      .readdirSync(path.join(root, ".next/static/chunks"))
+      .readdirSync(cssRoot)
       .filter((f) => f.endsWith(".css"))
       .map((f) =>
-        fs.readFileSync(path.join(root, ".next/static/chunks", f), "utf8"),
+        fs.readFileSync(path.join(cssRoot, f), "utf8"),
       )
       .join("\n");
     const html =
@@ -175,6 +181,7 @@ require("next/dist/compiled/webpack/webpack").webpack(
           args: ["--no-sandbox"],
         });
         const base = "http://127.0.0.1:" + server.address().port;
+        const logoBytes=await require("sharp")({create:{width:512,height:128,channels:4,background:{r:25,g:80,b:130,alpha:0.5}}}).png().toBuffer();
         for (const width of [1440, 390, 320]) {
           const page = await browser.newPage({
               viewport: { width, height: 900 },
@@ -184,11 +191,15 @@ require("next/dist/compiled/webpack/webpack").webpack(
           page.setDefaultTimeout(12000);
           page.on("pageerror", (error) => errors.push(error.message));
           page.on("dialog", (dialog) => dialog.accept());
-          await page.route("**/*", (route) =>
-            route.request().url().startsWith(base)
-              ? route.continue()
-              : route.abort(),
-          );
+          await page.route("**/*", route => {
+            if(route.request().url()==='https://logos.example.test/client-logo.png')return route.fulfill({status:200,contentType:'image/png',body:logoBytes});
+            const caseStudy = route.request().url().match(/^https:\/\/jktl\.com\.ng\/case-studies\/(kk-ubani-and-co|nej|cecilia-learning-academy)\.png$/);
+            if (caseStudy) {
+              const screenshot = path.join(root, "../jktl-main/public/case-studies", caseStudy[1] + ".png");
+              return route.fulfill({ status: 200, contentType: "image/png", body: fs.existsSync(screenshot) ? fs.readFileSync(screenshot) : logoBytes });
+            }
+            return route.request().url().startsWith(base)?route.continue():route.abort();
+          });
           await page.goto(base + "/admin/client-websites?new=1");
           await page
             .getByLabel("Business name", { exact: true })
@@ -207,6 +218,18 @@ require("next/dist/compiled/webpack/webpack").webpack(
           await page
             .getByRole("combobox", { name: /JKTL template/ })
             .selectOption("law-firm");
+          await page.getByLabel('Choose logo file',{exact:true}).setInputFiles({name:'invalid.svg',mimeType:'image/svg+xml',buffer:Buffer.from('<svg onload="alert(1)"></svg>')});
+          await page.getByRole('alert').filter({hasText:'Choose a PNG, JPEG or WebP logo up to 3 MB.'}).waitFor();
+          assert.equal(await page.evaluate(()=>window.logoUploads||0),0);
+          await page.evaluate(()=>window.holdLogoUpload=true);
+          await page.getByLabel('Choose logo file',{exact:true}).setInputFiles({name:'client-logo.png',mimeType:'image/png',buffer:logoBytes});
+          await page.waitForFunction(()=>typeof window.finishLogoUpload==='function');
+          const createButton=page.locator('form button:not([type])');assert.equal(await createButton.isDisabled(),true);
+          await page.locator('form').evaluate(form=>form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
+          assert.equal(await page.evaluate(()=>window.createdInput),undefined,'An upload must finish before draft creation');
+          await page.evaluate(()=>window.finishLogoUpload());
+          await page.getByRole('button',{name:'Replace logo',exact:true}).waitFor();
+          await page.waitForFunction(()=>{const image=document.querySelector('img[alt="Cedar Health Clinic logo"]');return image?.complete&&image.naturalWidth===512;});
           await page
             .getByRole("button", { name: "Create draft & start editing" })
             .click();
@@ -218,6 +241,8 @@ require("next/dist/compiled/webpack/webpack").webpack(
             "law-firm",
           );
           await page.frameLocator("iframe").locator("h1").waitFor();
+          assert.equal(await page.evaluate(()=>window.createdInput.logoUrl),'https://logos.example.test/client-logo.png');
+          assert.equal(await page.evaluate(()=>window.fixture.draft.document.logoUrl),'https://logos.example.test/client-logo.png');
           assert.equal(await page.evaluate(() => window.fixture.draft.document.contactDetails.email), "hello@cedar.example.test");
           assert.equal(await page.evaluate(() => JSON.stringify(window.fixture.draft.document).includes("client@example.test")), false);
           await page
@@ -349,6 +374,18 @@ require("next/dist/compiled/webpack/webpack").webpack(
           );
 
           await page.goto(base + "/?view=preview");
+          const proof = page.getByRole("contentinfo", { name: "Some of our client work" });
+          await proof.getByRole("heading", { name: "What JKTL customers say" }).waitFor();
+          assert.equal(await proof.getByRole("link").count(), 3);
+          for (const link of await proof.getByRole("link").all()) {
+            assert.equal(await link.getAttribute("target"), "_blank");
+            assert.equal(await link.getAttribute("rel"), "noopener noreferrer");
+            assert.equal(await link.getAttribute("referrerpolicy"), "no-referrer");
+          }
+          assert.equal(await page.evaluate(() => Boolean(document.querySelector("iframe").compareDocumentPosition(document.querySelector("footer[aria-labelledby='jktl-demo-work']")) & Node.DOCUMENT_POSITION_FOLLOWING)), true);
+          await proof.scrollIntoViewIfNeeded();
+          await page.screenshot({ path: path.join(dir, `demo-proof-${width}.png`), fullPage: false });
+          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
           const frame = page.frameLocator("iframe");
           await frame.locator("h1").waitFor();
           assert.equal(
@@ -447,6 +484,11 @@ require("next/dist/compiled/webpack/webpack").webpack(
             return { prevented: event.defaultPrevented, reachedForm };
           });
           assert.deepEqual(submitted, { prevented: true, reachedForm: false });
+
+          await page.goto(base + "/?view=preview&noReviews=1");
+          await page.getByRole("heading", { name: "Some of our client work" }).waitFor();
+          assert.equal(await page.getByRole("heading", { name: "What JKTL customers say" }).count(), 0);
+          assert.equal(await page.getByRole("contentinfo", { name: "Some of our client work" }).getByRole("link").count(), 3);
 
           await page.goto(base + "/?view=invitation");
           await page
@@ -547,12 +589,31 @@ require("next/dist/compiled/webpack/webpack").webpack(
           assert.equal(await page.getByRole("link",{name:"Open existing payment",exact:true}).count(),1);
           await page.getByRole("button",{name:"Refresh progress",exact:true}).click();
           assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+          await page.locator('summary').filter({hasText:'Business & owner details'}).click();
+          await page.getByLabel('Choose logo file',{exact:true}).setInputFiles({name:'replacement.png',mimeType:'image/png',buffer:logoBytes});
+          await page.getByRole('button',{name:'Replace logo',exact:true}).waitFor();
+          await page.getByRole('button',{name:'Save draft',exact:true}).click();
+          await page.getByRole('status').filter({hasText:'Website draft saved.'}).waitFor();
+          assert.equal(await page.evaluate(()=>window.fixture.draft.document.logoUrl),'https://logos.example.test/client-logo.png');
+          await page.getByRole('button',{name:'Remove logo',exact:true}).click();
+          await page.getByRole('button',{name:'Save draft',exact:true}).click();
+          await page.waitForFunction(()=>window.fixture.draft.document.logoUrl==='');
+          await page.goto(base+'/admin/client-websites?new=1');await page.evaluate(()=>window.logoFail=true);
+          await page.getByLabel('Choose logo file',{exact:true}).setInputFiles({name:'retry.png',mimeType:'image/png',buffer:logoBytes});
+          await page.getByRole('alert').filter({hasText:'Logo upload could not be completed.'}).waitFor();
+          await page.evaluate(()=>window.logoFail=false);
+          await page.getByLabel('Choose logo file',{exact:true}).setInputFiles({name:'retry.png',mimeType:'image/png',buffer:logoBytes});
+          await page.getByRole('button',{name:'Replace logo',exact:true}).waitFor();
+          assert.equal(await page.evaluate(()=>window.logoUploads),2,'The same file can be retried after failure');
+          assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);assert.deepEqual(errors,[]);
           console.log(
             JSON.stringify({
               width,
+              logo: "upload, wait, preview, save, remove and retry passed",
               create: "pass",
               save: "pass",
               preview: "navigation and no account access",
+              proof: "JKTL work and fixture review below demo; safe external links; no horizontal overflow",
               delivery: "failed, unknown, accepted and revoke passed",
               handover: "new and existing accounts passed",
               overflow: false,
@@ -564,6 +625,13 @@ require("next/dist/compiled/webpack/webpack").webpack(
         console.log("Browser fixture screenshots: " + dir);
       } catch (error) {
         console.error(error);
+        if(browser)for(const context of browser.contexts())for(const page of context.pages()){
+          try{
+            await page.screenshot({path:path.join(dir,'logo-failure.png'),fullPage:false});
+            console.error('OVERFLOW',await page.evaluate(()=>[...document.querySelectorAll('body *')].map(el=>({tag:el.tagName,class:typeof el.className==='string'?el.className:'',right:el.getBoundingClientRect().right,width:el.getBoundingClientRect().width,text:el.textContent?.slice(0,70)})).filter(el=>el.right>innerWidth+1&&el.width>0).slice(-10)));
+          }catch{}
+        }
+        console.error('Browser fixture:',dir);
         process.exitCode = 1;
       } finally {
         await browser?.close();
