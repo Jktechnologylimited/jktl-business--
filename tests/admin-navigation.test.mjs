@@ -13,6 +13,8 @@ test('Client websites is the owner starting point and the separate sales queues 
 test('grouped navigation retains every permitted route exactly once and adds no access', () => {
   for (const role of roles) for (const overrides of [{}, {view_company_finance:true,growth_community:false}]) {
     const permitted = navFor(role,overrides);
+    assert.ok(!permitted.some(item => item.href === '/admin/team/structure'), role + ' must not see the retired chart');
+    assert.deepEqual(groupAdminNavigation(permitted, 'team structure'), []);
     const visible = groupAdminNavigation(permitted).flatMap(group => group.items);
     assert.deepEqual(visible.map(item => item.href).sort(),permitted.map(item => item.href).sort());
     assert.equal(new Set(visible.map(item => item.href)).size,visible.length);
@@ -39,6 +41,6 @@ test('nested sections select the most specific page without selecting similarly 
 test('page search cannot reveal unavailable tools and future links are never discarded', () => {
   assert.equal(groupAdminNavigation(navFor('owner'),'renewals')[0].items[0].href,'/admin/emails/renewals');
   assert.equal(groupAdminNavigation(navFor('support'),'renewals').length,0);
-  assert.equal(groupAdminNavigation(navFor('writer'),'company').length,1);
+  assert.equal(groupAdminNavigation(navFor('writer'),'company').length,0);
   assert.equal(groupAdminNavigation([{href:'/admin/future',label:'Future tool'}])[0].items[0].href,'/admin/future');
 });

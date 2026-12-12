@@ -26,7 +26,7 @@ const icons: Record<string, typeof Users> = {
   "/admin/client-websites": Globe,
   "/admin/features": Settings, "/admin/emails": Mail,
   "/admin/broadcasts": Mail, "/admin/knowledge": BookOpen,
-  "/admin/team": Users, "/admin/team/structure": Users,
+  "/admin/team": Users,
   "/admin/team/payment-details": CreditCard, "/admin/team/payments": CreditCard,
   "/admin/website-refunds": CreditCard, "/admin/chatbot": Bot,
   "/admin/prospects": Users,

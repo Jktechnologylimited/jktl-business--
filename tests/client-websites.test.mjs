@@ -291,7 +291,7 @@ test("retired sales routes authenticate and redirect to a permitted workspace wi
   });
   for(const route of ['prospects/page.tsx','prospects/outreach/page.tsx']){
     const page=load('../src/app/admin/(command)/'+route,{'next/navigation':navigation,'@/lib/admin-page-guard':guard}).default;
-    for(const [role,expected] of [[null,'/admin/login'],['owner','/admin/client-websites'],['support','/admin/support'],['executive_associate','/admin/team/structure']]){
+    for(const [role,expected] of [[null,'/admin/login'],['owner','/admin/client-websites'],['support','/admin/support'],['executive_associate','/admin/support']]){
       session=role?{id:actor,role,permissions:{}}:null;
       await assert.rejects(()=>page({searchParams:Promise.resolve({view:'legacy'})}),error=>error.message==='redirect:'+expected);
     }

@@ -75,7 +75,6 @@ export type AdminCapability =
   | "view_company_finance"
   | "view_insights"
   | "view_knowledge"
-  | "view_team_structure"
   | "export_insights"
   | "manage_team"
   | "manage_own_payment_details"
@@ -152,7 +151,7 @@ export function can(
   if (capability === "manage_own_payment_details")
     return Object.hasOwn(MATRIX, role);
   if (capability === "manage_team_payments") return false;
-  if (capability === "view_knowledge" || capability === "view_team_structure")
+  if (capability === "view_knowledge")
     return role in MATRIX;
   if (
     role === "editor" &&
@@ -222,7 +221,6 @@ export function adminLandingPath(
 ) {
   if (role === "owner") return "/admin/client-websites";
   if (can(role, "view_company_finance", permissions)) return "/admin/insights";
-  if (role === "executive_associate") return "/admin/team/structure";
   if (can(role, "growth_workspace", permissions)) return "/admin/growth";
   if (can(role, "manage_support", permissions)) return "/admin/support";
   if (can(role, "manage_content", permissions)) return "/admin/content";
@@ -257,11 +255,6 @@ export const ADMIN_NAV: AdminNavItem[] = [
     href: "/admin/team/payments",
     label: "Team payment details",
     capability: "manage_team_payments",
-  },
-  {
-    href: "/admin/team/structure",
-    label: "Team structure",
-    capability: "view_team_structure",
   },
   {
     href: "/admin/knowledge",

@@ -1,23 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createElement} from 'react';
-import {renderToStaticMarkup} from 'react-dom/server';
 import {load} from './fixtures/lifecycle-db.mjs';
 import * as model from '../src/lib/support/model.ts';
+import * as permissions from '../src/lib/admin-permissions.ts';
 const knowledge=load('src/lib/support/knowledge.ts',{'@/lib/knowledge/additions':load('src/lib/knowledge/additions.ts')});
 
-test('organogram contains six roles and reporting lines without fetching or rendering people',async()=>{
- const chart=load('src/components/admin/team-organogram.tsx');
- const html=renderToStaticMarkup(createElement(chart.TeamOrganogram,{members:[{name:'Private Person',role:'support'}]}));
- for(const role of ['Owner','Executive Associate','Customer Success &amp; Support','Growth &amp; Gaming','Affiliate &amp; Partner Operations','Editorial &amp; Communications'])assert.ok(html.includes(role),role);
- assert.doesNotMatch(html,/John|Beke|Private Person|Active role accounts/i);
- let guards=0,reads=0;
+test('retired structure links return every role to its permitted workspace without reading or rendering a chart',async()=>{
+ let session=null;
  const page=load('src/app/admin/(command)/team/structure/page.tsx',{
-  '@/lib/admin-page-guard':{guardAdminPage:async cap=>{assert.equal(cap,'view_team_structure');guards++;}},
-  '@/components/admin/team-organogram':chart,'@/components/app/page-header':{PageHeader:()=>null},
-  '@/lib/db/client':{getSql:()=>{reads++;throw Error('Chart must not read member identities');}},
+  'next/navigation':{redirect:href=>{throw Error('redirect:'+href);}},
+  '@/lib/admin-session':{getAdminSession:async()=>session},
+  '@/lib/admin-permissions':permissions,
  }).default;
- renderToStaticMarkup(await page());assert.equal(guards,1);assert.equal(reads,0);
+ await assert.rejects(()=>page(),{message:'redirect:/admin/login'});
+ for(const role of ['owner','executive_associate','support','affiliate_manager','growth_gaming_lead','writer','editor','analyst'])for(const overrides of [{},{view_company_finance:true}]){
+  session={role,permissions:overrides};
+  const expected=permissions.adminLandingPath(role,overrides);
+  assert.notEqual(expected,'/admin/team/structure');
+  assert.ok(permissions.navFor(role,overrides).some(item=>item.href===expected));
+  await assert.rejects(()=>page(),{message:'redirect:'+expected});
+ }
 });
 
 test('retrieved help supplies real product links and rejects invented destinations',()=>{

@@ -243,7 +243,7 @@ test("Growth staff use existing identity, least privilege, approved publishing, 
     const nav = permissions.navFor(session.role, session.permissions);
     assert.deepEqual(
       nav.map((n) => n.href),
-      ["/admin/team/payment-details", "/admin/team/structure", "/admin/knowledge", "/admin/prospects", "/admin/prospects/outreach", "/admin/growth"],
+      ["/admin/team/payment-details", "/admin/knowledge", "/admin/growth"],
     );
     for (const cap of [
       "record_payouts",

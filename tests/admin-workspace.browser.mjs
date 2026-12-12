@@ -67,6 +67,8 @@ try{
   await page.getByRole('button',{name:'Unavailable fixture',exact:true}).click();await page.getByRole('button',{name:'Try again',exact:true}).click();assert.equal(await page.evaluate(()=>window.adminFixture.refreshes),1);
   if(width<=760){await page.getByRole('button',{name:'Open navigation',exact:true}).click();assert.equal(await page.evaluate(()=>document.body.style.overflow),'hidden');await page.waitForFunction(()=>document.getElementById('workspace-navigation').contains(document.activeElement));await page.keyboard.press('Shift+Tab');assert.equal(await page.evaluate(()=>document.getElementById('workspace-navigation').contains(document.activeElement)),true);await page.keyboard.press('Escape');assert.equal(await page.getByRole('button',{name:'Open navigation',exact:true}).getAttribute('aria-expanded'),'false');assert.equal(await page.getByRole('button',{name:'Open navigation',exact:true}).evaluate(node=>node===document.activeElement),true);await page.getByRole('button',{name:'Open navigation',exact:true}).click()}
   const nav=page.getByRole('navigation',{name:'Team navigation',exact:true}),search=page.getByRole('textbox',{name:'Find a workspace page'});
+  assert.equal(await nav.locator('a[href="/admin/team/structure"]').count(),0);
+  await search.fill('structure');assert.equal(await nav.getByRole('link').count(),0);
   await search.fill('renewals');assert.equal(await nav.getByRole('link').count(),1);await nav.getByRole('link',{name:'Renewals & reminders',exact:true}).click();
   assert.equal(await page.getByRole('navigation',{name:'Fixture email sections'}).getByRole('link',{name:'Renewals',exact:true}).getAttribute('aria-current'),'page');
   if(width<=760)await page.getByRole('button',{name:'Open navigation',exact:true}).click();
@@ -76,7 +78,7 @@ try{
    if(width<=760)await page.getByRole('button',{name:'Close navigation',exact:true}).click();
    await page.getByRole('combobox',{name:'Fixture role'}).selectOption(role);
    if(width<=760)await page.getByRole('button',{name:'Open navigation',exact:true}).click();
-   assert.equal(await nav.locator('a[href="/admin/custom-projects"],a[href="/admin/emails/renewals"],a[href="/admin/team/payments"]').count(),0);
+   assert.equal(await nav.locator('a[href="/admin/custom-projects"],a[href="/admin/emails/renewals"],a[href="/admin/team/payments"],a[href="/admin/team/structure"]').count(),0);
   }
   if(width<=760)await page.getByRole('button',{name:'Close navigation',exact:true}).click();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
