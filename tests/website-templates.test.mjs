@@ -134,7 +134,8 @@ const sharedRendererDeps = {
 };
 const rendererCss = { __esModule: true, default: new Proxy({}, { get: (_, key) => String(key) }) };
 const { CoffeeWebsite } = loadTs("../src/components/templates/CoffeeWebsite.tsx", { ...sharedRendererDeps, "./CoffeeWebsite.module.css": rendererCss });
-const { MedicalWebsite } = loadTs("../src/components/templates/MedicalWebsite.tsx", { ...sharedRendererDeps, "./MedicalWebsite.module.css": rendererCss });
+const medicalStarters = loadTs("../src/components/templates/MedicalStarterHome.tsx", { ...sharedRendererDeps, "./MedicalWebsite.module.css": rendererCss });
+const { MedicalWebsite } = loadTs("../src/components/templates/MedicalWebsite.tsx", { ...sharedRendererDeps, "./MedicalStarterHome": medicalStarters, "./MedicalWebsite.module.css": rendererCss });
 test("all industry templates plus the new beauty atelier and blanks have complete, valid, independent documents", () => {
   const { websiteTemplates: all } = catalogue;
   assert.equal(all.length, 227);

@@ -279,6 +279,10 @@ function Editor({ draft }: { draft: DraftDetail }) {
   const locked = draft.state !== "DRAFT",
     claimed = draft.state === "CLAIMED";
   const selected = getWebsiteTemplate(editing.value.templateId);
+  const layoutUpdateAvailable = selected?.document.medicalLayoutVersion === 2 &&
+    editing.document.design === "medical" &&
+    editing.document.medicalVariant === selected.document.medicalVariant &&
+    editing.document.medicalLayoutVersion !== 2;
   const filtered = websiteTemplates
     .filter((t) =>
       (t.name + " " + t.category).toLowerCase().includes(search.toLowerCase()),
@@ -424,6 +428,15 @@ function Editor({ draft }: { draft: DraftDetail }) {
                 </p>
               )}
               <fieldset disabled={locked || busy || uploadingLogo} className="space-y-6">
+                {layoutUpdateAvailable && (
+                  <div className="rounded-lg border border-border bg-surface p-4">
+                    <p className="mb-3 text-sm leading-7">An updated layout is available for this template. Your current text, images and business details will be kept.</p>
+                    <button type="button" className={buttonClass} onClick={() => {
+                      setEditing(current => ({ ...current, document: { ...current.document, medicalLayoutVersion: 2 }, dirty: true }));
+                      setMessage("Updated layout applied. Save the draft to update its shared preview.");
+                    }}>Use updated layout</button>
+                  </div>
+                )}
                 <details>
                   <summary className="cursor-pointer font-semibold">
                     Business & owner details

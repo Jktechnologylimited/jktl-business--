@@ -67,6 +67,8 @@ export type WebsiteDocument = {
   design?: "legal" | "dressmaker" | "jewellery" | "cosmetics" | "medical" | "coffee";
   legalVariant?: "family";
   medicalVariant?: "forest" | "cinematic" | "aurelia" | "verve" | "soma";
+  /** New starter compositions opt in; saved customer documents retain their original layout. */
+  medicalLayoutVersion?: 2;
   aboutImage?: string;
   demoContent?: boolean;
   beauty?: BeautyContent;
@@ -5012,7 +5014,7 @@ const newMedicalStarters = [
 ] as const;
 for (const seed of newMedicalStarters) {
   const doc = JSON.parse(JSON.stringify(medicalDocument)) as WebsiteDocument;
-  Object.assign(doc, { brandName: seed.brand, medicalVariant: seed.variant, accent: seed.accent, paper: seed.paper, ink: seed.ink, heroImage: `/template-photos/african/${seed.hero}.jpg`, eyebrow: seed.eyebrow, headline: seed.headline, intro: seed.intro, aboutTitle: seed.aboutTitle, aboutText: seed.aboutText, offeringsTitle: seed.variant === "verve" ? "Explore your consultation options." : seed.variant === "soma" ? "Care that fits your next chapter." : "A personal approach to your skin.", featureTitle: seed.featureTitle, featureText: "Your goals, relevant health information and individual suitability shape the conversation. Ask about preparation, risks, current fees and aftercare before deciding to proceed.", featureItems: [...seed.featureItems], contactTitle: "Let’s start with your questions.", contactText: "Tell us what you would like to explore and how we can reach you. We will discuss current availability and the next step. Sending an enquiry does not confirm an appointment.", seoTitle: `${seed.brand} | Personal Skin Consultations`, seoDescription: `${seed.intro} Explore our approach and request a consultation.`.slice(0, 320).trim() });
+  Object.assign(doc, { brandName: seed.brand, medicalVariant: seed.variant, medicalLayoutVersion: 2, accent: seed.accent, paper: seed.paper, ink: seed.ink, heroImage: `/template-photos/african/${seed.hero}.jpg`, eyebrow: seed.eyebrow, headline: seed.headline, intro: seed.intro, aboutTitle: seed.aboutTitle, aboutText: seed.aboutText, offeringsTitle: seed.variant === "verve" ? "Explore your consultation options." : seed.variant === "soma" ? "Care that fits your next chapter." : "A personal approach to your skin.", featureTitle: seed.featureTitle, featureText: "Your goals, relevant health information and individual suitability shape the conversation. Ask about preparation, risks, current fees and aftercare before deciding to proceed.", featureItems: [...seed.featureItems], contactTitle: "Let’s start with your questions.", contactText: "Tell us what you would like to explore and how we can reach you. We will discuss current availability and the next step. Sending an enquiry does not confirm an appointment.", seoTitle: `${seed.brand} | Personal Skin Consultations`, seoDescription: `${seed.intro} Explore our approach and request a consultation.`.slice(0, 320).trim() });
   doc.offerings = seed.serviceTitles.map((title, index) => ({ title, slug: ["consultation", "skin-care", "personal-care", "care-review"][index], description: seed.serviceCopy[index], image: `/template-photos/african/${["doctor-team", "spa-mask", "spa-treatment", "spa-care"][index]}.jpg`, benefits: ["Your questions discussed", "Individual suitability considered", "Costs and next steps explained"], preparation: "Tell your practitioner about sensitivities, medication and previous treatment. Follow the individual preparation and aftercare guidance you receive; do not rely on this website for medical advice." }));
   doc.faqs = [
     { question: "Do I need to choose a treatment before my first visit?", answer: "No. Start with a consultation if you would like help exploring your options. Tell the practitioner about your goals, routine and relevant health information so individual suitability can be discussed." },
@@ -5055,7 +5057,7 @@ export function personalizeWebsiteDocument(source: WebsiteDocument, identity: We
   const name = identity.brandName?.trim().slice(0, 120);
   if (name && name !== oldName) {
     const replacements = [[oldName, name], [oldName.toUpperCase(), name.toUpperCase()], [oldName.toLowerCase(), name.toLowerCase()]].filter(([from]) => Boolean(from));
-    const protectedKeys = new Set(["id", "slug", "path", "src", "url", "href", "heroImage", "aboutImage", "logoUrl", "email", "phone", "address", "design", "medicalVariant", "legalVariant", "reviews"]);
+    const protectedKeys = new Set(["id", "slug", "path", "src", "url", "href", "heroImage", "aboutImage", "logoUrl", "email", "phone", "address", "design", "medicalVariant", "medicalLayoutVersion", "legalVariant", "reviews"]);
     const visit = (value: unknown, key = ""): unknown => {
       if (protectedKeys.has(key)) return value;
       if (typeof value === "string") {
@@ -5152,6 +5154,11 @@ export function parseWebsiteDocument(raw: unknown): WebsiteDocument {
   if (source.version !== 1)
     throw new Error("Unsupported website content version.");
   const result: Record<string, unknown> = { version: 1 };
+  if (source.medicalLayoutVersion !== undefined) {
+    if (source.medicalLayoutVersion !== 2 || source.design !== "medical" || !["aurelia", "verve", "soma"].includes(String(source.medicalVariant)))
+      throw Error("Unsupported medical layout version.");
+    result.medicalLayoutVersion = 2;
+  }
   if (source.design !== undefined) {
     if (
       !["legal", "dressmaker", "jewellery", "cosmetics", "medical", "coffee"].includes(

@@ -44,7 +44,7 @@ const actions = file(
 import{templateDraft}from ${JSON.stringify(path.join(root, "src/lib/website-templates.ts"))};
 export const draftId='10000000-0000-4000-8000-000000000001',siteId='10000000-0000-4000-8000-000000000002',token='a'.repeat(64),organizationId='10000000-0000-4000-8000-000000000003';
 export async function uploadClientLogoAction(data){window.logoUploads=(window.logoUploads||0)+1;window.logoFilename=data.get('file').name;if(window.logoFail)return{ok:false,error:'Logo upload could not be completed. Please try again.'};if(window.holdLogoUpload)return new Promise(resolve=>{window.finishLogoUpload=()=>{window.holdLogoUpload=false;resolve({ok:true,url:'https://logos.example.test/client-logo.png'})}});return{ok:true,url:'https://logos.example.test/client-logo.png'};}
-export function reset(){window.fixture={draft:{id:draftId,business_name:'Cedar Health Clinic',owner_name:'Client Owner',owner_email:'client@example.test',phone:'',business_type:'general',preferred_subdomain:'cedar-health',template_id:'law-firm',document:templateDraft('law-firm','Cedar Health Clinic'),revision:0,state:'DRAFT',invite_delivery:'NOT_SENT',preview_active:false,preview_expires_at:null,invite_expires_at:null,organization_id:null,site_id:null},delivery:'ACCEPTED'};}
+export function reset(){const fixtureParams=new URLSearchParams(location.search),templateId=fixtureParams.get('template')||'law-firm';window.fixture={draft:{id:draftId,business_name:'Cedar Health Clinic',owner_name:'Client Owner',owner_email:'client@example.test',phone:'',business_type:'general',preferred_subdomain:'cedar-health',template_id:templateId,document:templateDraft(templateId,'Cedar Health Clinic'),revision:0,state:'DRAFT',invite_delivery:'NOT_SENT',preview_active:false,preview_expires_at:null,invite_expires_at:null,organization_id:null,site_id:null},delivery:'ACCEPTED'};if(fixtureParams.has('legacy'))delete window.fixture.draft.document.medicalLayoutVersion;}
 const draft=()=>window.fixture.draft;
 export async function createClientWebsiteAction(input){window.createdInput=input;Object.assign(draft(),{business_name:input.businessName,owner_name:input.ownerName,owner_email:input.email,preferred_subdomain:input.subdomain,template_id:input.templateId,phone:input.phone,business_type:input.businessType,document:templateDraft(input.templateId,input.businessName,{logoUrl:input.logoUrl,email:input.businessEmail,phone:input.phone,address:input.address,city:input.city,state:input.state})});return{ok:true,id:draftId};}
 export async function saveClientWebsiteAction(id,revision,input,document){assertDraft(id,revision);Object.assign(draft(),{document,business_name:input.businessName,phone:input.phone,revision:revision+1});window.savedDocument=document;return{ok:true};}
@@ -606,6 +606,20 @@ require("next/dist/compiled/webpack/webpack").webpack(
           await page.getByRole('button',{name:'Replace logo',exact:true}).waitFor();
           assert.equal(await page.evaluate(()=>window.logoUploads),2,'The same file can be retried after failure');
           assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);assert.deepEqual(errors,[]);
+          for (const templateId of ['aurelia-med-spa','verve-aesthetics','soma-skin-wellness']) {
+            await page.goto(base+'/admin/client-websites?template='+templateId+'&legacy=1');
+            const before=await page.evaluate(()=>structuredClone(window.fixture.draft.document));
+            await page.getByRole('button',{name:'Use updated layout',exact:true}).click();
+            await page.getByRole('button',{name:'Save draft',exact:true}).click();
+            await page.getByRole('status').filter({hasText:'Website draft saved.'}).waitFor();
+            const after=await page.evaluate(()=>structuredClone(window.fixture.draft.document));
+            assert.equal(after.medicalLayoutVersion,2);
+            delete after.medicalLayoutVersion;
+            assert.deepEqual(after,before,'Updating a layout must preserve every saved content field.');
+            assert.equal(await page.getByRole('button',{name:'Use updated layout',exact:true}).count(),0);
+            assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+          }
+          assert.deepEqual(errors,[]);
           console.log(
             JSON.stringify({
               width,
@@ -614,6 +628,7 @@ require("next/dist/compiled/webpack/webpack").webpack(
               save: "pass",
               preview: "navigation and no account access",
               proof: "JKTL work and fixture review below demo; safe external links; no horizontal overflow",
+              layouts: "three legacy med-spa drafts can opt into their new layout without replacing content",
               delivery: "failed, unknown, accepted and revoke passed",
               handover: "new and existing accounts passed",
               overflow: false,

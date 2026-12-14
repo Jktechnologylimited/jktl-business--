@@ -166,3 +166,121 @@
   .site[data-medical-variant="soma"] .journeyControls{display:grid}
   .site[data-medical-variant="soma"] .cards img{height:300px}
 }
+
+/* Version 2 is opt-in for new starters. Existing saved customer layouts are unchanged. */
+.textLink,.treatmentCopy>a,.wellnessTreatmentBody a,.clinicalCareAnswer>a{display:inline-flex;align-items:center;gap:12px;border-bottom:1px solid currentColor;padding:10px 0;font-size:13px}
+.treatmentNumber{font-size:10px;letter-spacing:.12em;line-height:1.5}
+.editorialHero{max-width:1500px;margin:auto;padding:58px 6% 0}
+.editorialHero>h1{font-size:clamp(60px,7.6vw,112px);max-width:1200px;margin:20px 0 42px;line-height:1.02}
+.editorialHeroGrid{display:grid;grid-template-columns:.65fr 1.35fr;gap:8%;align-items:start}
+.editorialIntroduction{padding:10px 0 0;max-width:370px}
+.editorialIntroduction>p:first-child{font-size:16px;line-height:1.9}
+.editorialIntroduction .actions{margin:25px 0 12px}
+.editorialCaption{font-family:Georgia,serif;font-style:italic;font-size:20px;border-top:1px solid #b5a18766;margin-top:55px!important;padding-top:22px}
+.editorialPortrait{position:relative;margin:0 0 -65px;background:#d7c5b3}
+.editorialPortrait>img{display:block;width:100%;height:460px;object-fit:cover;object-position:center 37%}
+.editorialPortrait figcaption{position:absolute;right:20px;bottom:20px;background:var(--medical-paper);padding:12px 20px;font-size:12px;max-width:calc(100% - 40px)}
+.editorialStatement{padding:145px 15% 75px;text-align:center;background:#eee4d5}
+.editorialStatement h2{max-width:850px;margin:15px auto 25px;font-size:clamp(36px,4.5vw,66px)}
+.editorialStatement>p:not(.eyebrow){max-width:780px;margin:0 auto 26px;white-space:pre-line;font-size:16px;line-height:1.95}
+.editorialCollection{padding:80px 8%;max-width:1550px;margin:auto}
+.editorialCollectionHeading{display:grid;grid-template-columns:1fr 2fr;gap:8%;align-items:start;padding:0 0 30px;border-bottom:1px solid #b5a18766}
+.editorialCollectionHeading>h2{margin-top:0;max-width:650px}
+.editorialTreatments{display:grid;gap:52px;margin-top:38px}
+.editorialTreatments article{display:grid;grid-template-columns:1.05fr .95fr;gap:8%;align-items:center}
+.editorialTreatments article:nth-child(even) .treatmentPhoto{order:2}
+.editorialTreatments article:nth-child(even) .treatmentCopy{padding-left:8%}
+.editorialTreatments .treatmentPhoto{height:430px;overflow:hidden}
+.editorialTreatments .treatmentPhoto img{width:100%;height:100%;object-fit:cover;object-position:center 35%}
+.editorialTreatments .treatmentCopy{max-width:480px}
+.editorialTreatments h3{font-family:Georgia,serif;font-size:clamp(28px,3.2vw,44px);letter-spacing:-.04em;margin:18px 0}
+.editorialTreatments .treatmentCopy>p{font-size:15px;line-height:1.9}
+.editorialProcess{display:grid;grid-template-columns:1fr 1fr;background:#eee4d5;gap:8%;padding:65px 8%;align-items:center}
+.editorialProcess>div:first-child{height:590px;overflow:hidden;border-radius:160px 160px 0 0}
+.editorialProcess img{width:100%;height:100%;object-fit:cover}
+.editorialProcess ol{padding:0;list-style:none;margin:30px 0 0}
+.editorialProcess li{display:flex;gap:20px;padding:18px 0;border-top:1px solid #b5a18788;font-size:14px}
+.editorialProcess li>span{font-size:11px;padding-top:2px}
+
+.clinicalHero{display:grid;grid-template-columns:1fr 1.05fr;gap:6%;padding:60px 6%;background:#112d40;color:#f5f9fa}
+.clinicalIntroduction{align-self:center;max-width:620px}
+.clinicalIntroduction>h1{font-family:var(--font-plus-jakarta-sans,Arial),Arial,sans-serif;font-size:clamp(44px,4.9vw,72px);line-height:1.1;letter-spacing:-.055em;margin:24px 0 30px}
+.clinicalIntroduction>p:not(.eyebrow){max-width:540px;font-size:16px;line-height:1.9;color:#d7e5ea}
+.clinicalHero .button{background:#e4f0f2;border-color:#e4f0f2;color:#112d40!important}
+.clinicalHero .secondary{color:#f5f9fa;border-color:#b9cfd8}
+.clinicalPrinciples{list-style:none;padding:24px 0 0;margin:35px 0 0;border-top:1px solid #ffffff44;font-size:12px;display:flex;flex-wrap:wrap;gap:12px 24px}
+.clinicalCarePanel{background:#f5f9fa;color:#112d40;min-width:0}
+.clinicalCarePhoto{height:260px;overflow:hidden}
+.clinicalCarePhoto img{height:100%;width:100%;object-fit:cover;object-position:center 28%}
+.clinicalCareContent{padding:28px}
+.careChoices{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:20px;border-bottom:1px solid #173b5433}
+.careChoices button{max-width:100%;white-space:normal;padding:10px 12px;background:transparent;border:1px solid #173b5444;cursor:pointer;font-size:11px;text-align:left;color:#173b54;min-height:44px}
+.careChoices button[aria-pressed="true"]{background:#173b54;color:#fff;border-color:#173b54}
+.clinicalCareAnswer{padding-top:20px;min-height:210px}
+.clinicalCareAnswer>h2{font-family:inherit!important;font-size:22px!important;letter-spacing:-.03em;margin:0 0 16px;line-height:1.3}
+.clinicalCareAnswer>p{font-size:13px;line-height:1.8;margin:0 0 10px}
+.clinicalPathway{padding:65px 6%;background:#e5eef1;display:grid;grid-template-columns:1fr 1.5fr;gap:7%}
+.clinicalSectionHeading>h2{font-family:var(--font-plus-jakarta-sans,Arial),Arial,sans-serif;font-size:clamp(30px,3.2vw,44px);line-height:1.15;letter-spacing:-.04em}
+.clinicalSectionHeading>p:not(.eyebrow){font-size:14px;max-width:650px}
+.clinicalPathway ol{display:grid;grid-template-columns:1fr 1fr;list-style:none;gap:28px;margin:0;padding:0}
+.clinicalPathway li{border-top:1px solid #173b5466;padding:18px 0 0}
+.clinicalPathway li>span{display:block;font-size:30px;font-weight:400;line-height:1.2;color:#315b70;margin-bottom:18px}
+.clinicalPathway li>p{font-size:14px;margin:0;line-height:1.8}
+.clinicalCollection{padding:75px 6%;max-width:1500px;margin:auto}
+.clinicalTreatments{display:grid;grid-template-columns:1fr 1fr;gap:0 35px;margin-top:30px}
+.clinicalTreatments article{display:grid;grid-template-columns:100px 1fr;gap:25px;border-top:1px solid #173b5444;padding:30px 0}
+.clinicalTreatments .treatmentPhoto{height:130px;overflow:hidden}
+.clinicalTreatments img{height:100%;width:100%;object-fit:cover}
+.clinicalTreatments h3{font-family:inherit;font-size:23px;margin:12px 0;line-height:1.3}
+.clinicalTreatments .treatmentCopy>p{font-size:14px;line-height:1.8}
+
+.wellnessHero{display:grid;grid-template-columns:.85fr 1.15fr;gap:6%;padding:65px 6%;max-width:1550px;margin:auto;align-items:center}
+.wellnessIntroduction>h1{font-size:clamp(52px,5.3vw,80px);max-width:580px;line-height:1.06}
+.wellnessIntroduction>p:not(.eyebrow){font-size:16px;line-height:1.9;color:#4f604f;max-width:500px}
+.wellnessIntroduction .actions{margin-bottom:12px}
+.wellnessPortraits{display:grid;grid-template-columns:1.35fr .65fr;gap:20px;align-items:center;min-width:0}
+.wellnessMainPortrait{height:600px;border-radius:180px 180px 25px 25px;overflow:hidden;background:#d6dcc9}
+.wellnessMainPortrait img{height:100%;width:100%;object-fit:cover;object-position:center 38%}
+.wellnessPortraitRail{display:grid;gap:20px}
+.wellnessPortraitRail figure{height:190px;margin:0;overflow:hidden;border-radius:90px 90px 16px 16px}
+.wellnessPortraitRail figure:nth-child(2){border-radius:16px 16px 90px 90px}
+.wellnessPortraitRail img{height:100%;width:100%;object-fit:cover}
+.wellnessPortraitRail>span{font-size:11px;text-align:center;line-height:1.7;padding:0 10px}
+.wellnessLetter{text-align:center;background:#e6e9d9;margin:0 4%;padding:65px 12%;border-radius:30px}
+.wellnessLetter h2{max-width:760px;margin:18px auto 28px}
+.wellnessLetter>p:not(.eyebrow){max-width:790px;white-space:pre-line;font-size:16px;line-height:1.9;margin:0 auto 28px}
+.wellnessLetter>div{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin:30px 0}
+.wellnessLetter>div>span{border:1px solid #49614955;border-radius:30px;padding:10px 20px;font-size:12px}
+.wellnessCollection{display:grid;grid-template-columns:.7fr 1.3fr;gap:8%;padding:80px 6%;max-width:1500px;margin:auto;align-items:start}
+.wellnessCollection>div:first-child>p:not(.eyebrow){font-size:15px;color:#4f604f;max-width:420px}
+.wellnessTreatments details{border-top:1px solid #49614966;padding:23px 0}
+.wellnessTreatments summary{list-style:none;display:flex;align-items:center;gap:20px;cursor:pointer;min-height:44px}
+.wellnessTreatments summary::-webkit-details-marker{display:none}
+.wellnessTreatments summary>h3{flex:1;min-width:0;font-family:Georgia,serif;font-size:27px;letter-spacing:-.035em;margin:0}
+.wellnessTreatments summary>svg{flex:none;transition:transform .2s}
+.wellnessTreatments details[open] summary>svg{transform:rotate(45deg)}
+.wellnessTreatmentBody{display:grid;grid-template-columns:.8fr 1.2fr;gap:25px;padding:25px 0 5px}
+.wellnessTreatmentBody>div:first-child{height:230px;border-radius:100px 100px 15px 15px;overflow:hidden}
+.wellnessTreatmentBody img{width:100%;height:100%;object-fit:cover}
+.wellnessTreatmentBody p{font-size:14px;line-height:1.85}
+
+.site[data-medical-layout-version="2"][data-medical-variant="aurelia"] .pageHeading{max-width:none;padding:70px 10% 45px;border-bottom:1px solid #b5a18766}
+.site[data-medical-layout-version="2"][data-medical-variant="aurelia"] .pageHeading h1{max-width:1100px;font-size:clamp(46px,5.8vw,82px)}
+.site[data-medical-layout-version="2"][data-medical-variant="verve"] .pageHeading{max-width:none;background:#112d40;color:#f5f9fa;padding:60px 6%}
+.site[data-medical-layout-version="2"][data-medical-variant="verve"] .pageHeading h1{font-family:var(--font-plus-jakarta-sans,Arial),Arial,sans-serif;font-size:clamp(40px,4.8vw,66px)}
+.site[data-medical-layout-version="2"][data-medical-variant="soma"] .pageHeading{max-width:none;text-align:center;border-radius:30px;margin:20px 4%;padding:55px 8%;background:#e6e9d9}
+.site[data-medical-layout-version="2"][data-medical-variant="soma"] .pageHeading p{margin-inline:auto}
+
+@media(max-width:1000px){
+  .editorialHeroGrid{grid-template-columns:.8fr 1.2fr;gap:6%}.editorialPortrait>img{height:430px}
+  .clinicalHero{gap:35px;padding:40px 5%}.clinicalCareContent{padding:22px}.clinicalIntroduction>h1{font-size:49px}
+  .clinicalTreatments{grid-template-columns:1fr}.clinicalPathway{gap:35px}.clinicalTreatments article{grid-template-columns:130px 1fr}
+  .wellnessHero{gap:35px;padding:50px 5%}.wellnessPortraits{grid-template-columns:1.25fr .75fr;gap:12px}.wellnessMainPortrait{height:530px}.wellnessPortraitRail{gap:12px}.wellnessPortraitRail figure{height:170px}
+  .wellnessTreatmentBody{grid-template-columns:1fr}.wellnessTreatmentBody>div:first-child{height:260px}.wellnessCollection{gap:40px}
+}
+@media(max-width:700px){
+  .editorialHero{padding:35px 6% 0}.editorialHero>h1{font-size:clamp(44px,10.5vw,68px);margin:16px 0 28px}.editorialHeroGrid{grid-template-columns:1fr;gap:30px}.editorialIntroduction{max-width:none}.editorialIntroduction>p:first-child{font-size:15px}.editorialCaption{margin-top:22px!important;padding-top:18px;font-size:18px}.editorialPortrait{margin-bottom:-35px}.editorialPortrait>img{height:430px}.editorialPortrait figcaption{padding:10px 15px;bottom:15px;right:15px}.editorialStatement{padding:85px 7% 45px}.editorialStatement>p:not(.eyebrow){font-size:15px}.editorialStatement h2{font-size:36px}
+  .editorialCollection{padding:50px 6%}.editorialCollectionHeading{grid-template-columns:1fr;gap:0}.editorialCollectionHeading h2{font-size:38px}.editorialTreatments{gap:35px}.editorialTreatments article{grid-template-columns:1fr;gap:22px}.editorialTreatments article:nth-child(even) .treatmentPhoto{order:0}.editorialTreatments article:nth-child(even) .treatmentCopy{padding-left:0}.editorialTreatments .treatmentPhoto{height:360px}.editorialTreatments h3{font-size:32px}.editorialProcess{grid-template-columns:1fr;gap:35px;padding:45px 6%}.editorialProcess>div:first-child{height:400px}
+  .clinicalHero{grid-template-columns:1fr;padding:40px 6%;gap:35px}.clinicalIntroduction>h1{font-size:clamp(40px,10vw,60px)}.clinicalIntroduction>p:not(.eyebrow){font-size:15px}.clinicalPrinciples{margin-top:28px;padding-top:20px}.clinicalCarePhoto{height:260px}.clinicalCareContent{padding:22px}.clinicalCareAnswer{min-height:0}.clinicalCareAnswer>h2{font-size:22px!important}.clinicalPathway{grid-template-columns:1fr;padding:45px 6%;gap:20px}.clinicalPathway ol{gap:22px}.clinicalCollection{padding:50px 6%}.clinicalTreatments article{grid-template-columns:85px 1fr;gap:18px}.clinicalTreatments h3{font-size:21px}.clinicalTreatments .treatmentPhoto{height:130px}
+  .wellnessHero{grid-template-columns:1fr;padding:35px 6% 45px;gap:35px}.wellnessIntroduction>h1{font-size:clamp(48px,11.5vw,70px)}.wellnessIntroduction>p:not(.eyebrow){font-size:15px}.wellnessPortraits{grid-template-columns:1.25fr .75fr;gap:16px}.wellnessMainPortrait{height:440px}.wellnessPortraitRail figure{height:155px}.wellnessLetter{padding:45px 7%;margin:0 3%;border-radius:22px}.wellnessLetter h2{font-size:36px}.wellnessLetter>p:not(.eyebrow){font-size:15px}.wellnessLetter>div{gap:8px}.wellnessLetter>div>span{padding:8px 13px;font-size:11px}.wellnessCollection{grid-template-columns:1fr;padding:50px 6%;gap:25px}.wellnessCollection h2{font-size:39px}.wellnessTreatments summary{gap:12px}.wellnessTreatments summary>h3{font-size:24px}.wellnessTreatmentBody{grid-template-columns:1fr;gap:20px}.wellnessTreatmentBody>div:first-child{height:300px}
+}

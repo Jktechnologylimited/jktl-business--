@@ -32,6 +32,24 @@ try {
         assert.equal(await page.locator("h1").count(), 1);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, id + " overflow " + width);
         assert.equal(await page.locator("[data-medical-variant]").getAttribute("data-medical-variant"), template.document.medicalVariant);
+        assert.equal(await page.locator("[data-medical-layout-version]").getAttribute("data-medical-layout-version"), "2");
+        const compositions = { "aurelia-med-spa": "editorial-spread", "verve-aesthetics": "consultation-studio", "soma-skin-wellness": "wellness-journal" };
+        assert.equal(await page.locator("[data-medical-composition]").getAttribute("data-medical-composition"), compositions[id]);
+        await page.locator("img").evaluateAll(async images => {
+          for (const image of images) image.loading = "eager";
+          await Promise.all(images.map(image => image.decode().catch(() => undefined)));
+        });
+        if (id === "verve-aesthetics") {
+          const options = page.getByRole("group", { name: "Explore consultation options" });
+          const answer = page.locator('[aria-live="polite"]').first();
+          const before = await answer.innerText();
+          await options.getByRole("button").nth(1).click();
+          assert.equal(await options.getByRole("button").nth(1).getAttribute("aria-pressed"), "true");
+          assert.notEqual(await answer.innerText(), before);
+          await options.getByRole("button").first().focus();
+          await page.keyboard.press("Enter");
+          assert.equal(await options.getByRole("button").first().getAttribute("aria-pressed"), "true");
+        }
         await page.screenshot({ path: `${output}/${app}-${id}-${width}.png`, fullPage: true });
         if (width === 1440) await page.screenshot({ path: `${output}/${app}-${id}-desktop.png` });
         if (id === "soma-skin-wellness") {
