@@ -27,7 +27,7 @@ export default async function Page({
 }) {
   const { subdomain, path: segments } = await params,
     path = segments.join("/");
-  const { site, doc, template } = await getBeautySite(subdomain);
+  const { site, doc, template } = await getBeautySite(subdomain, path);
   if (!websitePagePaths(template, doc).includes(path)) notFound();
   const structured = beautyStructuredData(
     doc,

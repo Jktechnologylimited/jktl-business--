@@ -5,7 +5,13 @@ import bcrypt from "bcryptjs";
 import { PGlite } from "@electric-sql/pglite";
 import { create } from "zustand";
 import * as permissions from "../src/lib/admin-permissions.ts";
+import * as subdomain from "../src/lib/subdomain.ts";
 import { load } from "./fixtures/lifecycle-db.mjs";
+
+const allocation = load("src/lib/subdomain-allocation.ts", {
+  "server-only": {},
+  "@/lib/subdomain": subdomain,
+});
 
 async function fixture() {
   const db = new PGlite();
@@ -14,6 +20,7 @@ async function fixture() {
     CREATE TABLE organizations(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),name text,slug text UNIQUE);
     CREATE TABLE organization_members(id uuid DEFAULT gen_random_uuid(),organization_id uuid,user_id uuid,name text,email text,role text,title text,active boolean,created_at timestamptz DEFAULT now());
     CREATE TABLE business_profiles(organization_id uuid,business_type text,display_name text,subdomain text UNIQUE);
+    CREATE TABLE website_subdomains(subdomain text PRIMARY KEY,organization_id uuid,site_id uuid);
     CREATE TABLE infrastructure_accounts(organization_id uuid,renewal_date date);
     CREATE TABLE admin_users(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),name text,email text UNIQUE,password_hash text,role text,business_user_id uuid UNIQUE REFERENCES users(id),disabled_at timestamptz,staff_revoked_at timestamptz,last_login_at timestamptz,permission_overrides jsonb DEFAULT '{}');
     CREATE TABLE admin_sessions(id uuid DEFAULT gen_random_uuid(),admin_user_id uuid,expires_at timestamptz);
@@ -35,6 +42,7 @@ async function fixture() {
     bcryptjs: bcrypt,
     "./client": { getSql: () => sql },
     "@/lib/security/auth-rate-limit": { authRateLimit: async () => {} },
+    "@/lib/subdomain-allocation": allocation,
   });
   const teamAuth = load("src/lib/db/admin-auth.ts", {
     "server-only": {},
@@ -42,7 +50,10 @@ async function fixture() {
     "./client": { getSql: () => sql },
     "@/lib/admin-permissions": permissions,
   });
-  const bridge = load("src/lib/team-business-access.ts", { "server-only": {} });
+  const bridge = load("src/lib/team-business-access.ts", {
+    "server-only": {},
+    "@/lib/subdomain-allocation": allocation,
+  });
   const password = "a-real-fixture-password";
   const hash = await bcrypt.hash(password, 4);
   const addTeam = async (

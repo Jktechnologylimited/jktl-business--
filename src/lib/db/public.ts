@@ -131,10 +131,13 @@ export interface PublicSite {
 export async function getPublicSiteBySubdomain(
   subdomain: string,
 ): Promise<PublicSite | null> {
+  // Older prospect sites used labels longer than today's creation form allows.
+  // Accept every DNS label here so publishing a new rule cannot strand them.
+  if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(subdomain)) return null;
   const sql = getSql();
   const rows =
     await sql`SELECT * FROM business_profiles WHERE subdomain = ${subdomain} AND published = true`;
-  let row = rows[0];
+  let row: Record<string, unknown> | undefined = rows[0];
   if (!row) {
     try {
       const extra =
@@ -158,6 +161,36 @@ export async function getPublicSiteBySubdomain(
       if (
         !["42P01", "42703"].includes(String((error as { code?: string }).code))
       )
+        throw error;
+    }
+  }
+  if (!row) {
+    try {
+      // Aliases identify a site, never another address. Resolve the current
+      // reservation on each visit, including after any number of later renames.
+      const aliases = await sql`
+        SELECT to_jsonb(p) profile
+        FROM website_subdomain_aliases a
+        JOIN website_subdomains current ON current.organization_id=a.organization_id
+          AND current.site_id IS NOT DISTINCT FROM a.site_id AND NOT current.is_alias
+        JOIN business_profiles p ON p.organization_id=a.organization_id AND p.subdomain=current.subdomain
+        WHERE a.subdomain=${subdomain} AND a.site_id IS NULL AND p.published=true
+        UNION ALL
+        SELECT to_jsonb(p)||jsonb_build_object(
+          'id',w.id,'display_name',w.name,'subdomain',w.subdomain,
+          'custom_domain','','custom_domain_verified',false,
+          'website_template_id',w.template_id,'website_document',w.document,
+          'website_revision',w.revision,'published',w.published,'theme_color',w.document->>'accent') profile
+        FROM website_subdomain_aliases a
+        JOIN website_subdomains current ON current.organization_id=a.organization_id
+          AND current.site_id=a.site_id AND NOT current.is_alias
+        JOIN business_websites w ON w.id=a.site_id AND w.organization_id=a.organization_id AND w.subdomain=current.subdomain
+        JOIN business_profiles p ON p.organization_id=w.organization_id
+        WHERE a.subdomain=${subdomain} AND w.published=true
+        LIMIT 1`;
+      row = aliases[0]?.profile as Record<string, unknown> | undefined;
+    } catch (error) {
+      if (!['42P01', '42703'].includes(String((error as { code?: string }).code)))
         throw error;
     }
   }
@@ -196,6 +229,7 @@ export async function getPublicSiteBySubdomain(
 export async function getOrganizationIdBySubdomain(
   subdomain: string,
 ): Promise<string | null> {
+  if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(subdomain)) return null;
   const sql = getSql();
   const rows =
     await sql`SELECT organization_id FROM business_profiles WHERE subdomain = ${subdomain}`;
@@ -203,7 +237,17 @@ export async function getOrganizationIdBySubdomain(
   try {
     const extra =
       await sql`SELECT organization_id FROM business_websites WHERE subdomain=${subdomain}`;
-    return extra[0] ? String(extra[0].organization_id) : null;
+    if (extra[0]) return String(extra[0].organization_id);
+    const aliases = await sql`
+      SELECT a.organization_id FROM website_subdomain_aliases a
+      JOIN website_subdomains current ON current.organization_id=a.organization_id
+        AND current.site_id IS NOT DISTINCT FROM a.site_id AND NOT current.is_alias
+      JOIN business_profiles p ON p.organization_id=a.organization_id
+      LEFT JOIN business_websites w ON w.id=a.site_id AND w.organization_id=a.organization_id
+      WHERE a.subdomain=${subdomain} AND (
+        (a.site_id IS NULL AND p.subdomain=current.subdomain) OR w.subdomain=current.subdomain
+      ) LIMIT 1`;
+    return aliases[0] ? String(aliases[0].organization_id) : null;
   } catch (error) {
     if (["42P01", "42703"].includes(String((error as { code?: string }).code)))
       return null;

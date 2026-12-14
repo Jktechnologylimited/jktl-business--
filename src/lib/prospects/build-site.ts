@@ -8,6 +8,7 @@ import { mirrorGallery } from "@/lib/prospects/image-mirror";
 import { recordSiteBuilt } from "@/lib/db/prospects";
 import type { BusinessType } from "@/lib/types";
 import type { Prospect, ProspectInput } from "@/lib/prospects/types";
+import { allocateSubdomain } from "@/lib/subdomain-allocation";
 
 /**
  * Builds one prospect's website.
@@ -42,23 +43,6 @@ function appOrigin(): string {
   const explicit = process.env.NEXT_PUBLIC_APP_URL;
   if (explicit) return explicit.replace(/\/+$/, "");
   return `https://${process.env.NEXT_PUBLIC_ROOT_DOMAIN || "jktl.com.ng"}`;
-}
-
-/**
- * Generates a subdomain that is actually free.
- *
- * Subdomains are globally unique, so two "Bright Smile" clinics in two cities
- * must not collide. The loop is bounded and the final check is deliberate: a
- * silent overwrite would replace a live customer's site with a prospect's.
- */
-async function availableSubdomain(base: string): Promise<string | null> {
-  const sql = getSql();
-  for (let attempt = 1; attempt <= 20; attempt += 1) {
-    const candidate = attempt === 1 ? base : `${base}-${attempt}`.slice(0, 60);
-    const taken = await sql`SELECT 1 FROM business_profiles WHERE subdomain = ${candidate} LIMIT 1`;
-    if (!taken[0]) return candidate;
-  }
-  return null;
 }
 
 export async function buildOneSite(prospect: Prospect, jobId?: string): Promise<SiteBuildOutcome> {
@@ -105,29 +89,31 @@ export async function buildOneSite(prospect: Prospect, jobId?: string): Promise<
     },
   );
 
-  const subdomain = await availableSubdomain(seed.subdomain);
-  if (!subdomain) return { ok: false, reason: "Could not find a free subdomain" };
-
   const orgId = crypto.randomUUID();
-  await sql`
-    INSERT INTO organizations (id, name, slug, is_prospect)
-    VALUES (${orgId}, ${prospect.businessName}, ${subdomain}, true)
-  `;
-
-  await sql`
+  const { subdomain } = await allocateSubdomain(
+    (text, params) => sql.query(text, params),
+    { name: prospect.businessName, city: prospect.city, state: prospect.state, category: prospect.category, businessType: niche },
+    (candidate) => sql`
+    WITH new_org AS (
+      INSERT INTO organizations (id, name, slug, is_prospect)
+      VALUES (${orgId}, ${prospect.businessName}, ${candidate}, true)
+      RETURNING id
+    )
     INSERT INTO business_profiles (
       organization_id, business_type, display_name, phone, email, address, city, state,
       subdomain, published, tagline, theme_color, about_text, about_long, font_pair_id,
       gallery_urls, opening_hours, service_areas, faqs, generated_from_prospect, generated_by_job, prospect_id
     )
-    VALUES (
-      ${orgId}, ${prospect.niche || "general"}, ${prospect.businessName}, ${prospect.phone}, ${prospect.email},
-      ${prospect.address}, ${prospect.city}, ${prospect.state}, ${subdomain}, true,
+    SELECT
+      new_org.id, ${prospect.niche || "general"}, ${prospect.businessName}, ${prospect.phone}, ${prospect.email},
+      ${prospect.address}, ${prospect.city}, ${prospect.state}, ${candidate}, true,
       ${seed.tagline}, ${seed.themeColor}, ${seed.aboutText}, ${seed.aboutLong}, ${seed.fontPairId},
       ${seed.gallery.map((g) => g.url)}, ${JSON.stringify(seed.openingHours)}::jsonb,
       ${seed.serviceAreas}, ${JSON.stringify(seed.faqs)}::jsonb, ${prospect.id}, ${jobId ?? null}, ${prospect.id}
-    )
-  `;
+    FROM new_org
+    RETURNING organization_id
+  `,
+  );
 
   // Real reviews become testimonials, quoted verbatim and attributed. Nothing is
   // invented: a fabricated testimonial published in a business's own name is a

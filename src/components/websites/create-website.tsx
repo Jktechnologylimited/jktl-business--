@@ -1,7 +1,7 @@
 "use client";
 import { ArrowUpRight } from "lucide-react";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { websiteTemplates, getWebsiteTemplate } from "@/lib/website-templates";
@@ -19,15 +19,21 @@ export function CreateWebsite({
     [name, setName] = useState(businessName),
     [slug, setSlug] = useState(addressSuggestions(businessName)[0] || ""),
     [template, setTemplate] = useState(selected),
-    [available, setAvailable] = useState(false),
+    [addressEdited, setAddressEdited] = useState(false),
+    [availableSlug, setAvailableSlug] = useState<string | null>(null),
+    [checkVersion, setCheckVersion] = useState(0),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const checkAvailability = useCallback((available: boolean, checkedValue: string) => {
+    setAvailableSlug(available ? checkedValue : null);
+  }, []);
+  const available = availableSlug === slug;
   return (
     <form
-      className="space-y-6 rounded-2xl border border-border bg-paper p-5 sm:p-7"
+      className="min-w-0 space-y-6 rounded-2xl border border-border bg-paper p-5 sm:p-7"
       onSubmit={async (e) => {
         e.preventDefault();
-        if (busy) return;
+        if (busy || !available) return;
         setBusy(true);
         setError("");
         try {
@@ -38,7 +44,8 @@ export function CreateWebsite({
           });
           if (!r.ok) {
             setError(r.error);
-            setAvailable(false);
+            setAvailableSlug(null);
+            setCheckVersion((current) => current + 1);
             return;
           }
           router.push("/business/website/template?site=" + r.id);
@@ -49,15 +56,20 @@ export function CreateWebsite({
         }
       }}
     >
-      <fieldset disabled={busy} className="space-y-6">
+      <fieldset disabled={busy} className="min-w-0 space-y-6">
         <label className="block text-sm font-semibold">
           Website name
           <input
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => {
+              const nextName = e.target.value;
+              setName(nextName);
+              setAvailableSlug(null);
+              if (!addressEdited) setSlug(addressSuggestions(nextName)[0] || "");
+            }}
             required
             maxLength={160}
-            className="mt-2 w-full rounded-xl border border-border bg-paper p-3"
+            className="mt-2 min-w-0 max-w-full w-full rounded-xl border border-border bg-paper p-3"
             placeholder="My business, online shop or campaign"
           />
         </label>
@@ -66,7 +78,7 @@ export function CreateWebsite({
           <select
             value={template}
             onChange={(e) => setTemplate(e.target.value)}
-            className="mt-2 w-full rounded-xl border border-border bg-paper p-3"
+            className="mt-2 min-w-0 max-w-full w-full rounded-xl border border-border bg-paper p-3"
           >
             {websiteTemplates.map((t) => (
               <option key={t.id} value={t.id}>
@@ -93,10 +105,19 @@ export function CreateWebsite({
           </Link>
         </div>
         <AddressPicker
+          key={checkVersion}
           value={slug}
-          onChange={setSlug}
-          onAvailable={setAvailable}
+          onChange={(value) => {
+            setAddressEdited(true);
+            setSlug(value);
+            setAvailableSlug(null);
+          }}
+          businessName={name}
+          onAvailable={checkAvailability}
         />
+        <p className="break-all text-sm text-ink-muted">
+          Your website address: <strong className="text-ink">{slug || "your-business"}.jktl.com.ng</strong>
+        </p>
         <p className="rounded-xl bg-surface p-4 text-sm leading-7 text-ink-muted">
           This creates a separate website draft. Your other websites stay
           intact. Add your content and publish from the editor when ready.

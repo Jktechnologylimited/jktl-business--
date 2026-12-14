@@ -1,6 +1,7 @@
 import "server-only";
 import type { Query } from "@/lib/domains/model";
 import type { LoginResult } from "@/lib/db/auth";
+import { allocateSubdomain } from "@/lib/subdomain-allocation";
 
 export class TeamBusinessConflict extends Error {
   constructor() {
@@ -45,7 +46,15 @@ export async function ensureTeamBusinessAccess(
 ): Promise<LoginResult> {
   const existing = await linkedAccess(q, adminId);
   if (existing) return existing;
-  const rows = await q(
+  const identity = (await q(
+    "SELECT name FROM admin_users WHERE id=$1 AND disabled_at IS NULL AND staff_revoked_at IS NULL",
+    [adminId],
+  ))[0];
+  if (!identity) throw Error("Team access is unavailable. Contact the Owner.");
+  const { value: rows } = await allocateSubdomain(
+    q,
+    { name: `${String(identity.name)} workspace`, category: "workspace" },
+    (subdomain) => q(
     `WITH team AS MATERIALIZED (
     SELECT id,name,lower(email) email,password_hash FROM admin_users
     WHERE id=$1 AND business_user_id IS NULL AND disabled_at IS NULL AND staff_revoked_at IS NULL
@@ -57,7 +66,7 @@ export async function ensureTeamBusinessAccess(
     ON CONFLICT(email) DO NOTHING RETURNING id,name,email,phone,avatar_url
   ), added_org AS (
     INSERT INTO organizations(name,slug)
-    SELECT name||' workspace','team-'||replace($1::text,'-','') FROM added_user RETURNING id,name,slug
+    SELECT name||' workspace',$2 FROM added_user RETURNING id,name,slug
   ), added_profile AS (
     INSERT INTO business_profiles(organization_id,business_type,display_name,subdomain)
     SELECT id,'general',name,slug FROM added_org
@@ -76,7 +85,8 @@ export async function ensureTeamBusinessAccess(
     INSERT INTO distribution_audit(actor_id,event,detail)
     SELECT id,'TEAM_BUSINESS_ACCESS_ENABLED',jsonb_build_object('user',(SELECT id FROM added_user),'organization',(SELECT id FROM added_org)) FROM linked
   ) SELECT u.*,o.id organization_id FROM added_user u,added_org o`,
-    [adminId],
+    [adminId, subdomain],
+    ),
   );
   if (rows[0]) return loginResult(rows[0]);
   // A concurrent sign-in may have completed the same link while we waited.

@@ -13,7 +13,8 @@ import {
   templateDraft,
   parseWebsiteDocument,
 } from "@/lib/website-templates";
-import { subdomainFormatError } from "@/lib/subdomain";
+import { subdomainFormatError, type SubdomainContext } from "@/lib/subdomain";
+import { renameWebsiteAddress } from "./rename";
 import { authRateLimit } from "@/lib/security/auth-rate-limit";
 export async function websiteAccount(write = false) {
   const s = await requireSession();
@@ -29,6 +30,7 @@ export async function websiteAccount(write = false) {
   return {
     ...s,
     canManage: ["owner", "manager"].includes(String(rows[0].role)),
+    canRename: rows[0].role === "owner",
   };
 }
 export async function websiteList() {
@@ -56,8 +58,8 @@ export async function websiteList() {
       url:
         primary.customDomainVerified && primary.customDomain
           ? externalWebsiteUrl("https://" + primary.customDomain) ||
-            websiteUrl(primary.subdomain)
-          : websiteUrl(primary.subdomain),
+            (primary.subdomain ? websiteUrl(primary.subdomain) : "")
+          : primary.subdomain ? websiteUrl(primary.subdomain) : "",
       editUrl: "/business/website/template",
       revision: primary.websiteRevision || 0,
     });
@@ -85,9 +87,9 @@ export async function websiteList() {
       editUrl: `/business/custom/${r.id}/portal`,
       revision: 0,
     });
-  return { sites: cards, canManage: s.canManage };
+  return { sites: cards, canManage: s.canManage, canRename: s.canRename };
 }
-export async function addressCheck(slug: string, exclude?: string) {
+export async function addressCheck(slug: string, exclude?: string, context: SubdomainContext & { name?: string } = {}) {
   const s = await websiteAccount();
   await authRateLimit(s.userId, "website-address-check", 60, 60);
   if (typeof slug !== "string" || slug.length > 100)
@@ -108,7 +110,14 @@ export async function addressCheck(slug: string, exclude?: string) {
     );
     if (!own.length) throw Error("Website not found.");
   }
-  const names = addressSuggestions(slug),
+  const profile = await getBusinessProfile(s.organizationId);
+  // Only suggestion inputs, never authorization or a claim that a name is free.
+  const safe = (value: unknown) => typeof value === "string" ? value.slice(0, 160) : "";
+  const names = addressSuggestions(safe(context?.name) || slug, {
+    city: safe(context?.city) || profile?.city,
+    state: safe(context?.state) || profile?.state,
+    category: safe(context?.category) || profile?.businessType,
+  }),
     rows = await query(
       "SELECT subdomain,organization_id,site_id FROM website_subdomains WHERE subdomain=ANY($1::text[])",
       [[slug, ...names]],
@@ -129,6 +138,16 @@ export async function addressCheck(slug: string, exclude?: string) {
       .filter((n) => n !== slug && !rows.some((r) => r.subdomain === n))
       .slice(0, 5),
   };
+}
+export async function renameWebsite(input: { siteId: string; subdomain: string; previousSubdomain: string }) {
+  const s = await websiteAccount(true);
+  if (!s.canRename) throw Error("Only the business owner can change a website address.");
+  await authRateLimit(s.userId, "website-address-rename", 5, 86400);
+  if (!input || typeof input !== "object") throw Error("Choose a valid website address.");
+  return renameWebsiteAddress(query, {
+    siteId: input.siteId, subdomain: input.subdomain, previousSubdomain: input.previousSubdomain,
+    organizationId: s.organizationId, actorId: s.userId, admin: false,
+  });
 }
 export async function createWebsite(input: {
   name: string;
@@ -188,7 +207,10 @@ export async function saveWebsite(input: {
     throw Error("Check the website version and template.");
   const doc = parseWebsiteDocument(input.document);
   const rows = await query(
-    "UPDATE business_websites SET template_id=$1,document=$2::jsonb,revision=revision+1,published=$3,updated_at=now() WHERE id=$4 AND organization_id=$5 AND revision=$6 RETURNING *",
+    `UPDATE business_websites SET template_id=$1,document=$2::jsonb,revision=revision+1,published=$3,updated_at=now() WHERE id=$4 AND organization_id=$5 AND revision=$6
+      AND (NOT $3 OR (subdomain ~ '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$' AND EXISTS(
+        SELECT 1 FROM website_subdomains r WHERE r.subdomain=business_websites.subdomain AND r.organization_id=business_websites.organization_id AND r.site_id=business_websites.id AND NOT r.is_alias
+      ))) RETURNING *`,
     [
       input.templateId,
       JSON.stringify(doc),

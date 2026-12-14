@@ -2,7 +2,7 @@
 import { ArrowUpRight } from "lucide-react";
 
 import { T } from "@/components/i18n/LanguageProvider";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -20,12 +20,13 @@ import {
   rememberTemplateSessionDraft,
 } from "@/lib/template-selection";
 import { useBusinessStore } from "@/lib/store";
-import { saveAdditionalWebsiteAction } from "@/lib/actions/multiple-website-actions";
+import { listBusinessWebsitesAction, saveAdditionalWebsiteAction } from "@/lib/actions/multiple-website-actions";
 import { saveWebsiteTemplateAction } from "@/lib/actions/website-template-actions";
 import type { BusinessProfile } from "@/lib/types";
 import { BeautyFields } from "./BeautyFields";
 import { TemplateCanvas } from "./TemplateCanvas";
 import { WebsiteContactFields } from "./WebsiteContactFields";
+import { RenameAddressForm } from "@/components/websites/rename-address";
 export function TemplateEditor({
   initialProfile,
   selectedId,
@@ -71,6 +72,26 @@ export function TemplateEditor({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [websiteAddress, setWebsiteAddress] = useState(profile.subdomain);
+  const [addressPermission, setAddressPermission] = useState<boolean | null>(null);
+  const [choosingAddress, setChoosingAddress] = useState(true);
+  const [publishConfirmation, setPublishConfirmation] = useState(false);
+  const publicationHeading = useRef<HTMLHeadingElement>(null);
+  // Existing published labels may predate today's shorter reservation rules.
+  const addressValid = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(websiteAddress);
+  useEffect(() => {
+    if (mode !== "live" || addressValid) return;
+    let active = true;
+    void listBusinessWebsitesAction().then((result) => {
+      if (active) setAddressPermission(result.canRename);
+    }).catch(() => {
+      if (active) setAddressPermission(false);
+    });
+    return () => { active = false; };
+  }, [mode, addressValid]);
+  useEffect(() => {
+    if (publishConfirmation) publicationHeading.current?.focus();
+  }, [publishConfirmation]);
   useEffect(() => {
     if (!siteId) rememberTemplate(template.id);
   }, [template.id, siteId]);
@@ -83,6 +104,7 @@ export function TemplateEditor({
   ) => {
     setContent((current) => key === "brandName" ? personalizeWebsiteDocument(current, { brandName: String(value) }) : ({ ...current, [key]: value }));
     setMessage("");
+    setPublishConfirmation(false);
   };
   if (mode === "live" && !initialProfile)
     return (
@@ -101,7 +123,8 @@ export function TemplateEditor({
         </Link>
       </div>
     );
-  async function save() {
+  async function save(confirmed = false) {
+    if (busy) return;
     setError("");
     setMessage("");
     let document: WebsiteDocument;
@@ -112,6 +135,16 @@ export function TemplateEditor({
         e instanceof Error ? e.message : "Please check the website content.",
       );
       return;
+    }
+    if (mode === "live" && published) {
+      if (!addressValid) {
+        setError("Choose an available free website address before publishing.");
+        return;
+      }
+      if (!confirmed) {
+        setPublishConfirmation(true);
+        return;
+      }
     }
     setBusy(true);
     if (mode !== "live") {
@@ -146,6 +179,7 @@ export function TemplateEditor({
         return;
       }
       if (!siteId) setProfile(result.data);
+      setPublishConfirmation(false);
       setRevision(result.data.websiteRevision || revision + 1);
       clearPendingTemplate();
       setMessage(
@@ -202,14 +236,14 @@ export function TemplateEditor({
         >
           ← All your websites
         </Link>
-        <a
-          href={`https://${profile.subdomain}.jktl.com.ng`}
+        {addressValid && <a
+          href={`https://${websiteAddress}.jktl.com.ng`}
           target="_blank"
           rel="noopener noreferrer"
           className="break-all text-sm font-semibold text-blue-600 underline"
         >
-          {profile.subdomain}.jktl.com.ng <ArrowUpRight size={16} className="inline-block align-middle" aria-hidden="true" />
-        </a>
+          {websiteAddress}.jktl.com.ng <ArrowUpRight size={16} className="inline-block align-middle" aria-hidden="true" />
+        </a>}
         <Link
           href={siteId ? `/business/plans?site=${siteId}` : "/business/plans"}
           className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#c9a84c] px-6 py-3 font-semibold text-[#060e2a] shadow-md"
@@ -1004,11 +1038,46 @@ export function TemplateEditor({
               )}
             </div>
           </details>
+          {mode === "live" && addressValid && (
+            <p className="text-sm leading-7 text-ink-muted">
+              Your free address: <span className="break-all font-medium">{websiteAddress}.jktl.com.ng</span>.{" "}
+              <Link href="/business/website" className="font-semibold text-primary underline">Choose a different address in My websites</Link>
+            </p>
+          )}
+          {mode === "live" && !addressValid && (
+            <div className="space-y-3 rounded-xl border border-border bg-surface p-4">
+              <p className="text-sm leading-7">Choose a free website address before publishing this website.</p>
+              {addressPermission === null ? (
+                <p role="status" className="text-sm text-ink-muted">Checking address permissions…</p>
+              ) : addressPermission && choosingAddress ? (
+                <RenameAddressForm
+                  siteId={siteId || "primary"}
+                  name={profile.displayName}
+                  previousSubdomain={websiteAddress || ""}
+                  onCancel={() => setChoosingAddress(false)}
+                  onDone={(subdomain) => {
+                    setWebsiteAddress(subdomain);
+                    setRevision((current) => current + 1);
+                    if (!siteId) setProfile({ ...profile, subdomain, websiteRevision: revision + 1 });
+                    setError("");
+                    setMessage(`Website address reserved: ${subdomain}.jktl.com.ng. Review and confirm before publishing.`);
+                  }}
+                />
+              ) : addressPermission ? (
+                <button type="button" onClick={() => setChoosingAddress(true)} className="min-h-11 text-sm font-semibold text-primary underline">Choose free address</button>
+              ) : (
+                <p className="text-sm leading-7 text-ink-muted">Ask the business owner to choose a free website address before publishing.</p>
+              )}
+            </div>
+          )}
           <label className="flex gap-3 items-start rounded-xl border border-border bg-surface p-4">
             <input
               type="checkbox"
               checked={published}
-              onChange={(e) => setPublished(e.target.checked)}
+              onChange={(e) => {
+                setPublished(e.target.checked);
+                setPublishConfirmation(false);
+              }}
               className="mt-1"
             />
             <span className="text-sm">
@@ -1032,9 +1101,25 @@ export function TemplateEditor({
               {message}
             </p>
           )}
+          {publishConfirmation && (
+            <section aria-labelledby="confirm-publication" className="space-y-4 rounded-xl border border-border bg-surface p-5">
+              <h2 id="confirm-publication" ref={publicationHeading} tabIndex={-1} className="font-semibold focus:outline-none">Confirm website publication</h2>
+              <p className="text-sm leading-7">Your website content will be publicly visible at this address:</p>
+              <p className="break-all text-sm font-semibold">https://{websiteAddress}.jktl.com.ng</p>
+              {profile.customDomainVerified && profile.customDomain && (
+                <p className="break-all text-sm leading-7">Your connected custom domain stays active: {profile.customDomain}</p>
+              )}
+              <div className="flex flex-wrap gap-3">
+                <button type="button" onClick={() => save(true)} disabled={busy} className="min-h-11 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-on-primary disabled:opacity-50">
+                  {busy ? "Publishing website…" : "Confirm & publish"}
+                </button>
+                <button type="button" onClick={() => setPublishConfirmation(false)} disabled={busy} className="min-h-11 rounded-xl border border-border px-5 py-3 text-sm">Keep editing</button>
+              </div>
+            </section>
+          )}
           <button
-            onClick={save}
-            disabled={busy}
+            onClick={() => save()}
+            disabled={busy || publishConfirmation || (mode === "live" && published && !addressValid)}
             className="rounded-xl bg-primary p-4 text-sm font-semibold text-white disabled:opacity-50"
           >
             {busy

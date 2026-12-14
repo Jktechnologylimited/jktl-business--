@@ -7,13 +7,14 @@ import {PGlite} from '@electric-sql/pglite';
 import {load} from './fixtures/lifecycle-db.mjs';
 import * as templates from '../src/lib/website-templates.ts';
 import * as subdomain from '../src/lib/subdomain.ts';
+const allocation=load('src/lib/subdomain-allocation.ts',{'server-only':{},'@/lib/subdomain':subdomain});
 
 const policy=load('src/lib/client-websites/logo-policy.ts');
 const images=load('src/lib/client-websites/logo.ts',{'server-only':{},'./logo-policy':policy});
 const assets=load('src/lib/client-websites/logo-store.ts',{'server-only':{}});
 const model=load('src/lib/client-websites/model.ts',{'@/lib/website-templates':templates,'@/lib/subdomain':subdomain});
 const drafts=load('src/lib/client-websites/store.ts',{'./model':model,'@/lib/website-templates':templates});
-const claim=load('src/lib/client-websites/claim.ts',{'./model':model,'@/lib/subdomain':subdomain});
+const claim=load('src/lib/client-websites/claim.ts',{'./model':model,'@/lib/subdomain':subdomain,'@/lib/subdomain-allocation':allocation});
 const png=await sharp({create:{width:1600,height:400,channels:4,background:{r:20,g:70,b:120,alpha:0.5}}}).png().toBuffer();
 const file=()=>new File([png],'client-logo.png',{type:'image/png'});
 const hash=value=>createHash('sha256').update(value).digest('hex');

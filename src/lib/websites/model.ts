@@ -1,4 +1,4 @@
-import { subdomainFormatError } from "@/lib/subdomain";
+import { subdomainCandidates, type SubdomainContext } from "@/lib/subdomain";
 export type WebsiteCard = {
   id: string;
   kind: "primary" | "template" | "custom";
@@ -10,25 +10,8 @@ export type WebsiteCard = {
   editUrl: string;
   revision: number;
 };
-export function addressSuggestions(name: string) {
-  const base =
-    name
-      .toLowerCase()
-      .normalize("NFKD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "")
-      .slice(0, 22)
-      .replace(/-$/, "") || "business";
-  return [
-    ...new Set([
-      base,
-      ...["online", "ng", "hq", "shop", "studio", "web"].map(
-        (s) => base + "-" + s,
-      ),
-      ...Array.from({ length: 8 }, (_, i) => base + "-" + (i + 2)),
-    ]),
-  ].filter((s) => !subdomainFormatError(s));
+export function addressSuggestions(name: string, context: SubdomainContext = {}) {
+  return subdomainCandidates(name, context);
 }
 export function websiteUrl(slug: string) {
   return `https://${slug}.jktl.com.ng`;

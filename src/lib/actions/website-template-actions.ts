@@ -35,6 +35,11 @@ export async function saveWebsiteTemplateAction(input: {
       typeof input.published !== "boolean"
     )
       return { ok: false, error: "Invalid website version." };
+    if (input.published) {
+      const current = await getBusinessProfile(session.organizationId);
+      if (!current || !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(current.subdomain))
+        return { ok: false, error: "Choose a free website address in My websites before publishing." };
+    }
     const document = parseWebsiteDocument(input.document);
     await saveTemplateDocument((text, params) => sql.query(text, params), {
       organizationId: session.organizationId,

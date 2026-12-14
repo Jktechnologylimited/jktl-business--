@@ -7,6 +7,7 @@ import { load } from "./fixtures/lifecycle-db.mjs";
 import * as catalog from "../src/lib/website-templates.ts";
 import * as pricing from "../src/lib/website-pricing.ts";
 import * as subdomain from "../src/lib/subdomain.ts";
+const allocation = load("src/lib/subdomain-allocation.ts", { "server-only": {}, "@/lib/subdomain": subdomain });
 const address = load("src/lib/websites/model.ts", { "@/lib/subdomain": subdomain });
 const model = load("src/lib/sales/model.ts", { "@/lib/website-templates": catalog, "@/lib/website-pricing": pricing });
 const authority = load("src/lib/sales/authority.ts");
@@ -16,7 +17,7 @@ const outreach = load("src/lib/sales/outreach.ts", { "./model": model, "./store"
 const payments = load("src/lib/sales/payments.ts", { "./model": model, "@/lib/billing": load("src/lib/billing.ts") });
 const draftModel = load("src/lib/client-websites/model.ts", { "@/lib/website-templates": catalog, "@/lib/subdomain": subdomain });
 const draftStore = load("src/lib/client-websites/store.ts", { "./model": draftModel, "@/lib/website-templates": catalog });
-const claim = load("src/lib/client-websites/claim.ts", { "./model": draftModel, "@/lib/subdomain": subdomain });
+const claim = load("src/lib/client-websites/claim.ts", { "./model": draftModel, "@/lib/subdomain": subdomain, "@/lib/subdomain-allocation": allocation });
 const content = load("src/lib/sales/content.ts", { "@/lib/website-templates": catalog });
 const discovery = load("src/lib/sales/discovery.ts", { "./model": model });
 const lead = (suffix = "") => ({ businessName: "Cedar Clinic " + suffix, category: "Medical spa", country: "NG", city: "Lagos", state: "Lagos", address: "12 Test Road", phone: "+234800" + suffix.padStart(7, "0"), email: `public${suffix}@example.test`, website: "", templateId: "aurelia-med-spa" });

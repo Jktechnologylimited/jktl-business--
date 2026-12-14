@@ -45,7 +45,7 @@ export default async function AdminHomePage() {
         <div className="mt-3"><IntegrationHealth /></div>
       </details>
 
-      <AdminBusinessTable businesses={businesses} canCreateClientWebsite={canCreateClientWebsite} />
+      <AdminBusinessTable businesses={businesses} canCreateClientWebsite={canCreateClientWebsite} canRenameAddresses={actor.role === "owner"} />
     </div>
   );
 }

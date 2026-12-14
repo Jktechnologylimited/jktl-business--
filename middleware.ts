@@ -35,6 +35,11 @@ const EXTRA_RESERVED = (process.env.RESERVED_APP_SUBDOMAINS || "")
   .map((s) => s.trim().toLowerCase())
   .filter(Boolean);
 const RESERVED_HOSTS = new Set(["www", "app", "api", "business", "admin", "accounts", "games", "fantasy", ROOT_DOMAIN, ...EXTRA_RESERVED]);
+const PUBLIC_ADDRESS_HEADERS = {
+  "Cache-Control": "no-store",
+  "CDN-Cache-Control": "no-store",
+  "Vercel-CDN-Cache-Control": "no-store",
+};
 
 function extractSubdomain(host: string): string | null {
   const hostname = host.split(":")[0].toLowerCase();
@@ -42,14 +47,14 @@ function extractSubdomain(host: string): string | null {
   // Local dev convenience: businessname.localhost:3000
   if (hostname.endsWith(".localhost")) {
     const sub = hostname.slice(0, -".localhost".length);
-    return sub && !RESERVED_HOSTS.has(sub) ? sub : null;
+    return /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(sub) && !RESERVED_HOSTS.has(sub) ? sub : null;
   }
 
   if (!hostname.endsWith(`.${ROOT_DOMAIN}`)) return null;
   const sub = hostname.slice(0, -(`.${ROOT_DOMAIN}`.length));
   // A subdomain with a dot in it (e.g. a stray "a.b.jktl.com.ng") isn't one
   // of ours to rewrite.
-  if (!sub || sub.includes(".") || RESERVED_HOSTS.has(sub)) return null;
+  if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(sub) || RESERVED_HOSTS.has(sub)) return null;
   return sub;
 }
 
@@ -65,13 +70,23 @@ function isCandidateCustomDomain(hostname: string): boolean {
 }
 
 export async function middleware(request: NextRequest) {
-  if(/^\/template-(?:photos|art|previews)\//.test(request.nextUrl.pathname)) return NextResponse.next();
-  if(request.nextUrl.pathname === "/api/site-metrics") return NextResponse.next();
+  // These values describe the browser URL, not the internal /sites rewrite.
+  // Always overwrite client-supplied copies, including on direct /sites URLs.
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.delete("x-jktl-public-subdomain");
+  requestHeaders.set("x-jktl-public-pathname", request.nextUrl.pathname);
+  requestHeaders.set("x-jktl-public-search", request.nextUrl.search || "");
+  const next = () => NextResponse.next({
+    request: { headers: requestHeaders },
+    ...(request.nextUrl.pathname.startsWith("/sites/") ? { headers: PUBLIC_ADDRESS_HEADERS } : {}),
+  });
+  if(/^\/template-(?:photos|art|previews)\//.test(request.nextUrl.pathname)) return next();
+  if(request.nextUrl.pathname === "/api/site-metrics") return next();
   const host = request.headers.get("host") || "";
 
   const gameHost = host.split(":")[0].toLowerCase();
   if ((gameHost === `games.${ROOT_DOMAIN}` || gameHost === "games.localhost") && request.nextUrl.pathname === "/") {
-    const url = request.nextUrl.clone(); url.pathname = "/play"; return NextResponse.rewrite(url);
+    const url = request.nextUrl.clone(); url.pathname = "/play"; return NextResponse.rewrite(url, { request: { headers: requestHeaders } });
   }
   if ((gameHost === `fantasy.${ROOT_DOMAIN}` || gameHost === "fantasy.localhost") && request.nextUrl.pathname === "/") {
     return new NextResponse("This game is unavailable. Explore available games at https://games.jktl.com.ng.", {status:503,headers:{"Cache-Control":"no-store","Content-Type":"text/plain"}});
@@ -80,7 +95,8 @@ export async function middleware(request: NextRequest) {
   if (subdomain) {
     const url = request.nextUrl.clone();
     url.pathname = `/sites/${subdomain}${request.nextUrl.pathname}`;
-    return NextResponse.rewrite(url);
+    requestHeaders.set("x-jktl-public-subdomain", subdomain);
+    return NextResponse.rewrite(url, { request: { headers: requestHeaders }, headers: PUBLIC_ADDRESS_HEADERS });
   }
 
   const hostname = host.split(":")[0].toLowerCase();
@@ -89,11 +105,12 @@ export async function middleware(request: NextRequest) {
     if (mappedSubdomain) {
       const url = request.nextUrl.clone();
       url.pathname = `/sites/${mappedSubdomain}${request.nextUrl.pathname}`;
-      return NextResponse.rewrite(url);
+      requestHeaders.set("x-jktl-public-subdomain", mappedSubdomain);
+      return NextResponse.rewrite(url, { request: { headers: requestHeaders }, headers: PUBLIC_ADDRESS_HEADERS });
     }
   }
 
-  return NextResponse.next();
+  return next();
 }
 
 export const config = {
@@ -103,6 +120,6 @@ export const config = {
      * - Next.js internals (_next/static, _next/image)
      * - PWA/static files (icons, manifest, favicon)
      */
-    "/((?!_next/static|_next/image|favicon.png|apple-touch-icon.png|manifest.webmanifest|icon-.*\\.png|sw.js|template-photos/|template-art/|template-previews/|api/site-metrics(?:/|$)|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|css|js|map|woff|woff2|ttf|otf|mp4|webm|pdf)$).*)",
+    "/((?!_next/static|_next/image|favicon.png|apple-touch-icon.png|manifest.webmanifest|icon-.*\\.png|sw.js|jktl-logo.png|template-photos/|template-art/|template-previews/|fonts/|game-covers/|brand/|integrations/|affiliate-materials/|api/site-metrics(?:/|$)).*)",
   ],
 };

@@ -5,20 +5,31 @@ import {
   getWebsiteTemplate,
   parseWebsiteDocument,
 } from "@/lib/website-templates";
-import { publicWebsiteOrigin } from "@/lib/beauty/public-pages";
+import { publicSiteAliasLocation, publicWebsiteOrigin } from "@/lib/beauty/public-pages";
 export const dynamic = "force-dynamic";
+const addressHeaders = {
+  "Cache-Control": "no-store",
+  "CDN-Cache-Control": "no-store",
+  "Vercel-CDN-Cache-Control": "no-store",
+};
 export async function GET(
-  _: Request,
+  request: Request,
   { params }: { params: Promise<{ subdomain: string }> },
 ) {
-  const site = await getPublicSiteBySubdomain(
-    (await params).subdomain.toLowerCase(),
-  );
+  const subdomain = (await params).subdomain.toLowerCase();
+  const site = await getPublicSiteBySubdomain(subdomain);
+  if (site?.profile.published && site.profile.subdomain !== subdomain) {
+    const location = publicSiteAliasLocation(site, subdomain, request.headers, "sitemap.xml");
+    return new Response(location ? null : "Not found", {
+      status: location ? 308 : 404,
+      headers: { ...addressHeaders, ...(location ? { Location: location } : {}) },
+    });
+  }
   if (
     !site?.profile.published ||
     (await isProspectOrganization(site.profile.organizationId))
   )
-    return new Response("Not found", { status: 404 });
+    return new Response("Not found", { status: 404, headers: addressHeaders });
   const template = getWebsiteTemplate(site.profile.websiteTemplateId);
   const paths =
     template && site.profile.websiteDocument
@@ -45,7 +56,7 @@ export async function GET(
     {
       headers: {
         "Content-Type": "application/xml; charset=utf-8",
-        "Cache-Control": "public,max-age=300",
+        ...addressHeaders,
       },
     },
   );

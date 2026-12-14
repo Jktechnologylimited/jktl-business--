@@ -3,6 +3,7 @@ import {
   publicWebsiteBase,
   publicWebsiteOrigin,
   beautyStructuredData,
+  redirectPublicSiteAlias,
 } from "@/lib/beauty/public-pages";
 import { getWebsiteTemplate } from "@/lib/website-templates";
 import { cache } from "react";
@@ -31,6 +32,7 @@ export async function generateMetadata({
   const { subdomain } = await params;
   const site = await getSite(subdomain.toLowerCase());
   if (!site?.profile.published) notFound();
+  await redirectPublicSiteAlias(site, subdomain);
 
   if (
     site.profile.websiteDocument &&
@@ -48,7 +50,7 @@ export async function generateMetadata({
       site.profile.tagline ||
       `Book with ${site.profile.displayName}`,
     alternates: {
-      canonical: `https://${site.profile.customDomainVerified && site.profile.customDomain ? site.profile.customDomain : `${site.profile.subdomain}.${process.env.NEXT_PUBLIC_ROOT_DOMAIN || "jktl.com.ng"}`}`,
+      canonical: publicWebsiteOrigin(site.profile),
     },
     openGraph: {
       title: site.profile.websiteDocument?.seoTitle || site.profile.displayName,
@@ -69,6 +71,7 @@ export default async function PublicSitePage({
   const site = await getSite(subdomain.toLowerCase());
 
   if (!site?.profile.published) notFound();
+  await redirectPublicSiteAlias(site, subdomain);
 
   // The website's AI chatbot is only offered when the business actually has
   // the receptionist switched on. Its greeting and pack are resolved here

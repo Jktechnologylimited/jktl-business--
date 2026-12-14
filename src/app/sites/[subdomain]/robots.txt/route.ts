@@ -1,18 +1,29 @@
 import { getPublicSiteBySubdomain } from "@/lib/db/public";
 import { isProspectOrganization } from "@/lib/db/prospects";
-import { publicWebsiteOrigin } from "@/lib/beauty/public-pages";
+import { publicSiteAliasLocation, publicWebsiteOrigin } from "@/lib/beauty/public-pages";
 export const dynamic = "force-dynamic";
+const addressHeaders = {
+  "Cache-Control": "no-store",
+  "CDN-Cache-Control": "no-store",
+  "Vercel-CDN-Cache-Control": "no-store",
+};
 export async function GET(
-  _: Request,
+  request: Request,
   { params }: { params: Promise<{ subdomain: string }> },
 ) {
-  const site = await getPublicSiteBySubdomain(
-    (await params).subdomain.toLowerCase(),
-  );
+  const subdomain = (await params).subdomain.toLowerCase();
+  const site = await getPublicSiteBySubdomain(subdomain);
   if (!site?.profile.published)
     return new Response("User-agent: *\nDisallow: /\n", {
-      headers: { "Content-Type": "text/plain" },
+      headers: { "Content-Type": "text/plain", ...addressHeaders },
     });
+  if (site.profile.subdomain !== subdomain) {
+    const location = publicSiteAliasLocation(site, subdomain, request.headers, "robots.txt");
+    return new Response(location ? null : "Not found", {
+      status: location ? 308 : 404,
+      headers: { ...addressHeaders, ...(location ? { Location: location } : {}) },
+    });
+  }
   const preview = await isProspectOrganization(site.profile.organizationId);
   return new Response(
     preview
@@ -21,7 +32,7 @@ export async function GET(
     {
       headers: {
         "Content-Type": "text/plain; charset=utf-8",
-        "Cache-Control": "public,max-age=300",
+        ...addressHeaders,
       },
     },
   );

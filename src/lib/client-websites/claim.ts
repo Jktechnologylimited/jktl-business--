@@ -1,6 +1,7 @@
 import type { Query } from "@/lib/domains/model";
 import { draftId } from "./model";
 import { subdomainFormatError } from "@/lib/subdomain";
+import { allocateSubdomain } from "@/lib/subdomain-allocation";
 
 /** Existing and new accounts use the same users, memberships, sites and sessions.
  * Lock the invitation before creating anything. All tenant/site creation, token
@@ -32,7 +33,7 @@ export async function claimWebsite(
     input.revision < 0
   )
     throw Error("This invitation is unavailable. Request a new one from JKTL.");
-  const rows = await q(
+  const write = (accountSlug: string | null) => q(
     `WITH eligible AS MATERIALIZED (
  SELECT d.* FROM client_website_drafts d JOIN admin_users a ON a.id=d.created_by
  WHERE d.invite_hash=$1 AND d.revision=$2 AND d.state='INVITED' AND d.invite_expires_at>now()
@@ -45,10 +46,10 @@ export async function claimWebsite(
  SELECT $4,owner_name,owner_email,$3,phone,NULL FROM eligible WHERE $3::text IS NOT NULL RETURNING id
 ), new_org AS (
  INSERT INTO organizations(id,name,slug)
- SELECT $5,e.business_name,'acct-'||replace($5::text,'-','') FROM eligible e JOIN new_user u ON true RETURNING id
+ SELECT $5,e.business_name,$8 FROM eligible e JOIN new_user u ON true RETURNING id
 ), new_profile AS (
  INSERT INTO business_profiles(organization_id,business_type,display_name,subdomain,phone,email,address,city,state,logo_url)
- SELECT o.id,e.business_type,e.business_name,'acct-'||substr(replace(o.id::text,'-',''),1,20),e.phone,COALESCE(e.document->'contactDetails'->>'email',''),COALESCE(e.document->'contactDetails'->>'address',''),COALESCE(e.document->'contactDetails'->>'city',''),COALESCE(e.document->'contactDetails'->>'state',''),COALESCE(e.document->>'logoUrl','') FROM new_org o CROSS JOIN eligible e RETURNING organization_id
+ SELECT o.id,e.business_type,e.business_name,'',e.phone,COALESCE(e.document->'contactDetails'->>'email',''),COALESCE(e.document->'contactDetails'->>'address',''),COALESCE(e.document->'contactDetails'->>'city',''),COALESCE(e.document->'contactDetails'->>'state',''),COALESCE(e.document->>'logoUrl','') FROM new_org o CROSS JOIN eligible e RETURNING organization_id
 ), new_member AS (
  INSERT INTO organization_members(organization_id,user_id,name,email,role,title,active)
  SELECT o.id,u.id,e.owner_name,e.owner_email,'owner','Owner',true FROM new_org o CROSS JOIN new_user u CROSS JOIN eligible e RETURNING user_id
@@ -67,8 +68,29 @@ export async function claimWebsite(
 ), logged AS (
  INSERT INTO distribution_audit(actor_id,event,detail) SELECT $4::text,'CLIENT_WEBSITE_ACCEPTED',jsonb_build_object('draft',id,'organization',organization_id,'site',site_id) FROM accepted RETURNING id
 ) SELECT a.organization_id,a.site_id,$4::uuid user_id FROM accepted a WHERE EXISTS(SELECT 1 FROM logged)`,
-    [input.hash, input.revision, input.passwordHash, user, org, site, slug],
+    [input.hash, input.revision, input.passwordHash, user, org, site, slug, accountSlug],
   );
+  let rows: Record<string, unknown>[];
+  if (input.passwordHash !== null) {
+    const draft = (await q(
+      `SELECT d.business_name,d.business_type,d.document->'contactDetails'->>'city' city,d.document->'contactDetails'->>'state' state
+       FROM client_website_drafts d JOIN admin_users a ON a.id=d.created_by
+       WHERE d.invite_hash=$1 AND d.revision=$2 AND d.state='INVITED' AND d.invite_expires_at>now()
+       AND a.role='owner' AND a.disabled_at IS NULL AND a.staff_revoked_at IS NULL`,
+      [input.hash, input.revision],
+    ))[0];
+    if (!draft) throw Error("This invitation is unavailable or expired. Request a new one from JKTL.");
+    // This account's only website is the explicitly chosen site below. Leave
+    // the unused primary profile unpublished without claiming a second host.
+    ({ value: rows } = await allocateSubdomain(q, {
+      name: String(draft.business_name),
+      businessType: String(draft.business_type),
+      city: String(draft.city || ""),
+      state: String(draft.state || ""),
+    }, write, { retryAddressConflicts: false }));
+  } else {
+    rows = await write(null);
+  }
   if (!rows[0])
     throw Error(
       "This invitation is unavailable, expired or belongs to a different account. Sign in with the invited email or request a new invitation.",

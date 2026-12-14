@@ -3,6 +3,7 @@ import { randomBytes, createHash } from "node:crypto";
 import { getSql } from "./client";
 import type { AppUser, BusinessType } from "@/lib/types";
 import { authRateLimit } from "@/lib/security/auth-rate-limit";
+import { allocateSubdomain } from "@/lib/subdomain-allocation";
 
 const SESSION_DAYS = 30;
 const RESET_TOKEN_MINUTES = 60;
@@ -13,16 +14,6 @@ export async function hashPassword(password: string): Promise<string> {
 
 export async function verifyPassword(password: string, hash: string): Promise<boolean> {
   return bcrypt.compare(password, hash);
-}
-
-function slugify(name: string): string {
-  const base = name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 40);
-  const suffix = Math.random().toString(36).slice(2, 6);
-  return `${base || "business"}-${suffix}`;
 }
 
 export interface SignupInput {
@@ -47,9 +38,10 @@ export interface SignupResult {
 export async function signup(input: SignupInput): Promise<SignupResult> {
   const sql = getSql();
   const passwordHash = await hashPassword(input.password);
-  const slug = slugify(input.businessName);
-
-  const rows = await sql`
+  const { value: rows } = await allocateSubdomain(
+    (text, params) => sql.query(text, params),
+    { name: input.businessName, businessType: input.businessType },
+    (slug) => sql`
     WITH new_user AS (
       INSERT INTO users (name, email, password_hash, phone, avatar_url)
       VALUES (${input.name}, ${input.email.toLowerCase()}, ${passwordHash}, '', NULL)
@@ -81,7 +73,8 @@ export async function signup(input: SignupInput): Promise<SignupResult> {
     SELECT
       (SELECT id FROM new_user) AS user_id,
       (SELECT id FROM new_org) AS organization_id
-  `;
+  `,
+  );
 
   return { userId: rows[0].user_id as string, organizationId: rows[0].organization_id as string };
 }

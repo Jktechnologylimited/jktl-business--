@@ -35,9 +35,14 @@ const store = load("../src/lib/client-websites/store.ts", {
   "./model": model,
   "@/lib/website-templates": templates,
 });
+const allocation = load("../src/lib/subdomain-allocation.ts", {
+  "server-only": {},
+  "@/lib/subdomain": subdomain,
+});
 const claim = load("../src/lib/client-websites/claim.ts", {
   "./model": model,
   "@/lib/subdomain": subdomain,
+  "@/lib/subdomain-allocation": allocation,
 });
 const permissions = load("../src/lib/admin-permissions.ts");
 const intent = load("../src/lib/product-intent.ts");
@@ -63,7 +68,8 @@ async function fixture() {
   INSERT INTO admin_users(id,role) VALUES('${actor}','owner'),('${other}','owner'),('${support}','support');
   CREATE TABLE users(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),name text,email text UNIQUE,password_hash text,phone text,avatar_url text);
   CREATE TABLE organizations(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),name text,slug text UNIQUE);
-  CREATE TABLE business_profiles(organization_id uuid PRIMARY KEY REFERENCES organizations(id),business_type text,display_name text,subdomain text UNIQUE,phone text,email text DEFAULT '',address text DEFAULT '',city text DEFAULT '',state text DEFAULT '',logo_url text,website_template_id text DEFAULT '',website_document jsonb DEFAULT '{}',website_revision int DEFAULT 0,published boolean DEFAULT false,theme_color text DEFAULT '#000000');
+  CREATE TABLE business_profiles(organization_id uuid PRIMARY KEY REFERENCES organizations(id),business_type text,display_name text,subdomain text NOT NULL,phone text,email text DEFAULT '',address text DEFAULT '',city text DEFAULT '',state text DEFAULT '',logo_url text,website_template_id text DEFAULT '',website_document jsonb DEFAULT '{}',website_revision int DEFAULT 0,published boolean DEFAULT false,theme_color text DEFAULT '#000000');
+  CREATE UNIQUE INDEX business_profiles_subdomain_key ON business_profiles(subdomain) WHERE subdomain<>'';
   CREATE TABLE organization_members(id uuid DEFAULT gen_random_uuid(),organization_id uuid REFERENCES organizations(id),user_id uuid REFERENCES users(id),name text,email text,role text,title text,active boolean);
   CREATE TABLE infrastructure_accounts(id uuid DEFAULT gen_random_uuid(),organization_id uuid REFERENCES organizations(id),renewal_date timestamptz);
   CREATE TABLE website_metric_events(organization_id uuid,created_at timestamptz DEFAULT now());
@@ -199,6 +205,14 @@ test("handover works against the complete existing migration schema, including t
     )[0];
     assert.equal(address.site_id, accepted.siteId);
     assert.equal(address.organization_id, accepted.organizationId);
+    const account = (await q(
+      "SELECT o.slug,p.subdomain,p.published FROM organizations o JOIN business_profiles p ON p.organization_id=o.id WHERE o.id=$1",
+      [accepted.organizationId],
+    ))[0];
+    assert.equal(account.slug, "clientexample");
+    assert.equal(account.subdomain, "");
+    assert.equal(account.published, false);
+    assert.equal((await q("SELECT * FROM website_subdomains WHERE organization_id=$1", [accepted.organizationId])).length, 1);
     assert.equal((await store.ownerDraft(q, actor, id)).state, "CLAIMED");
     assert.equal(
       Number((await q("SELECT count(*) AS count FROM sessions"))[0].count),
@@ -572,6 +586,7 @@ test("owner actions enforce roles, store only token hashes, report email uncerta
         },
       },
       "@/lib/security/auth-rate-limit": { authRateLimit: async () => {} },
+      "@/lib/subdomain-allocation": allocation,
     });
     const service = load("../src/lib/client-websites/service.ts", {
       "server-only": {},

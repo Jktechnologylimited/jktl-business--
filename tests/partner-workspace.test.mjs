@@ -16,7 +16,7 @@ test("partner website operations reuse the customer save engine and enforce curr
   const db = new PGlite();
   try {
     await db.exec(
-      `CREATE TABLE affiliates(id uuid PRIMARY KEY,status text,programme text,partner_terms_confirmed boolean);INSERT INTO affiliates VALUES('${p}','active','partner',true);CREATE TABLE partner_client_access(id uuid DEFAULT gen_random_uuid(),partner_id uuid,organization_id uuid,revoked_at timestamptz,scopes text[]);INSERT INTO partner_client_access(partner_id,organization_id,scopes) VALUES('${p}','${org}',ARRAY['MANAGE_WEBSITE_CONTENT']);CREATE TABLE feature_registry(slug text,partner_mode text,partner_actions text[]);INSERT INTO feature_registry VALUES('website-builder','SELF_SERVICE',ARRAY['CONFIGURE']);CREATE TABLE business_profiles(organization_id uuid,website_template_id text,website_document jsonb,website_revision int,theme_color text,published boolean);INSERT INTO business_profiles VALUES('${org}','','{}',0,'#ffffff',false);CREATE TABLE distribution_audit(id bigserial,actor_id text,event text,affiliate_id uuid,detail jsonb);`,
+      `CREATE TABLE affiliates(id uuid PRIMARY KEY,status text,programme text,partner_terms_confirmed boolean);INSERT INTO affiliates VALUES('${p}','active','partner',true);CREATE TABLE partner_client_access(id uuid DEFAULT gen_random_uuid(),partner_id uuid,organization_id uuid,revoked_at timestamptz,scopes text[]);INSERT INTO partner_client_access(partner_id,organization_id,scopes) VALUES('${p}','${org}',ARRAY['MANAGE_WEBSITE_CONTENT']);CREATE TABLE feature_registry(slug text,partner_mode text,partner_actions text[]);INSERT INTO feature_registry VALUES('website-builder','SELF_SERVICE',ARRAY['CONFIGURE']);CREATE TABLE business_profiles(organization_id uuid PRIMARY KEY,website_template_id text,website_document jsonb,website_revision int,theme_color text,published boolean,subdomain text NOT NULL);INSERT INTO business_profiles VALUES('${org}','','{}',0,'#ffffff',false,'');CREATE TABLE website_subdomains(subdomain text PRIMARY KEY,organization_id uuid NOT NULL,site_id uuid,is_alias boolean NOT NULL DEFAULT false);CREATE TABLE distribution_audit(id bigserial,actor_id text,event text,affiliate_id uuid,detail jsonb);`,
     );
     await db.exec(
       `CREATE TABLE partner_workspaces(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),partner_id uuid,organization_id uuid,business_name text,business_category text,contact_name text,contact_email text,phone text,country text,preferred_domain text,requirements text,selected_services text[],template_id text DEFAULT '',document jsonb DEFAULT '{}',revision int DEFAULT 0);`,
@@ -76,7 +76,7 @@ test("partner website operations reuse the customer save engine and enforce curr
       revision: 0,
       publish: false,
     };
-    assert.equal((await a.savePartnerWebsiteAction(input)).ok, true);
+    assert.equal((await a.savePartnerWebsiteAction(input)).ok, true, "an unpublished profile without an address can save a draft");
     assert.equal(
       (await a.savePartnerWebsiteAction(input)).ok,
       false,
@@ -96,6 +96,18 @@ test("partner website operations reuse the customer save engine and enforce curr
     await db.exec(
       "UPDATE partner_client_access SET scopes=ARRAY['MANAGE_WEBSITE_CONTENT','PUBLISH_WEBSITE']",
     );
+    assert.equal(
+      (await a.savePartnerWebsiteAction({ ...input, revision: 1, publish: true })).ok,
+      false,
+      "a publish grant cannot publish a blank primary address",
+    );
+    assert.deepEqual(
+      (await query("SELECT website_revision,published FROM business_profiles"))[0],
+      { website_revision: 1, published: false },
+      "failed publishing leaves the saved draft unchanged",
+    );
+    await query("UPDATE business_profiles SET subdomain=$1", ["clientlawfirm"]);
+    await query("INSERT INTO website_subdomains(subdomain,organization_id) VALUES($1,$2)", ["clientlawfirm", org]);
     assert.equal(
       (
         await a.savePartnerWebsiteAction({
@@ -119,16 +131,31 @@ test("partner website operations reuse the customer save engine and enforce curr
       true,
       "saving content must not unpublish",
     );
+    const legacyAddress = "a-longstanding-client-website-with-legacy-name";
+    assert.ok(legacyAddress.length > 30);
+    await query("UPDATE business_profiles SET subdomain=$1,website_revision=website_revision+1", [legacyAddress]);
+    await query("UPDATE website_subdomains SET subdomain=$1 WHERE organization_id=$2", [legacyAddress, org]);
+    assert.equal(
+      (await a.savePartnerWebsiteAction({ ...input, revision: 3, publish: true })).ok,
+      false,
+      "an address revision makes the old partner editor stale",
+    );
+    assert.equal(
+      (await a.savePartnerWebsiteAction({ ...input, revision: 4, publish: true })).ok,
+      true,
+      "an existing registered DNS address longer than the new-address limit still publishes",
+    );
+    assert.equal((await query("SELECT subdomain FROM business_profiles"))[0].subdomain, legacyAddress);
     await db.exec("UPDATE feature_registry SET partner_mode='UNAVAILABLE'");
     assert.equal(
-      (await a.savePartnerWebsiteAction({ ...input, revision: 3 })).ok,
+      (await a.savePartnerWebsiteAction({ ...input, revision: 5 })).ok,
       false,
       "admin product disable",
     );
     await db.exec("UPDATE feature_registry SET partner_mode='SELF_SERVICE'");
     await db.exec("UPDATE partner_client_access SET revoked_at=now()");
     assert.equal(
-      (await a.savePartnerWebsiteAction({ ...input, revision: 3 })).ok,
+      (await a.savePartnerWebsiteAction({ ...input, revision: 5 })).ok,
       false,
       "revocation",
     );
@@ -143,7 +170,7 @@ test("partner website operations reuse the customer save engine and enforce curr
       false,
       "unclaimed draft cannot publish",
     );
-    assert.equal((await query("SELECT * FROM distribution_audit")).length, 3);
+    assert.equal((await query("SELECT * FROM distribution_audit")).length, 4);
     const form = new FormData();
     form.set("businessName", "Client draft one");
     form.set("contactEmail", "owner@example.test");

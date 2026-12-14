@@ -1,16 +1,27 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ExternalLink, Plus, Copy, ArrowUpRight } from "lucide-react";
 import { listBusinessWebsitesAction } from "@/lib/actions/multiple-website-actions";
-import type { WebsiteCard } from "@/lib/websites/model";
-export function SiteList({ mode }: { mode: "demo" | "live" }) {
+import { websiteUrl, type WebsiteCard } from "@/lib/websites/model";
+import { RenameAddressForm } from "./rename-address";
+export function SiteList({ mode, onPrimaryAddressChange }: {
+  mode: "demo" | "live";
+  onPrimaryAddressChange?: (subdomain: string) => void;
+}) {
   const [sites, setSites] = useState<WebsiteCard[]>([]),
     [loading, setLoading] = useState(mode === "live"),
     [error, setError] = useState(""),
     [manage, setManage] = useState(false),
+    [canRename, setCanRename] = useState(false),
+    [renaming, setRenaming] = useState<string | null>(null),
     [message, setMessage] = useState("");
+  const renameButtons = useRef<Record<string, HTMLButtonElement | null>>({});
+  function closeAddressForm(siteId: string) {
+    setRenaming(null);
+    requestAnimationFrame(() => renameButtons.current[siteId]?.focus());
+  }
   useEffect(() => {
     let active = true;
     if (mode !== "live") return;
@@ -19,6 +30,7 @@ export function SiteList({ mode }: { mode: "demo" | "live" }) {
         if (active) {
           setSites(r.sites);
           setManage(r.canManage);
+          setCanRename(r.canRename);
           setLoading(false);
         }
       })
@@ -183,7 +195,37 @@ export function SiteList({ mode }: { mode: "demo" | "live" }) {
                 </button>
               </div>
             )}
+            {renaming === s.id && canRename && s.kind !== "custom" && (
+              <RenameAddressForm
+                key={s.id + ":" + s.subdomain}
+                siteId={s.id}
+                name={s.name}
+                previousSubdomain={s.subdomain}
+                onCancel={() => closeAddressForm(s.id)}
+                onDone={(subdomain) => {
+                  setSites((current) => current.map((site) => site.id === s.id
+                    ? { ...site, subdomain, url: !site.url || site.url === websiteUrl(site.subdomain) ? websiteUrl(subdomain) : site.url }
+                    : site));
+                  if (s.kind === "primary") onPrimaryAddressChange?.(subdomain);
+                  closeAddressForm(s.id);
+                  setMessage(`Website address saved: ${subdomain}.jktl.com.ng.`);
+                }}
+              />
+            )}
             <div className="mt-auto flex flex-wrap items-center gap-4 pt-3 text-sm">
+              {canRename && s.kind !== "custom" && renaming !== s.id && (
+                <button
+                  type="button"
+                  ref={(element) => { renameButtons.current[s.id] = element; }}
+                  onClick={() => {
+                    setRenaming(s.id);
+                    setMessage("");
+                  }}
+                  className="min-h-11 text-left font-semibold text-primary underline"
+                >
+                  {s.subdomain ? "Change free address" : "Choose free address"}
+                </button>
+              )}
               {manage && (
                 <Link href={s.editUrl} className="font-semibold text-primary">
                   {s.kind === "custom"

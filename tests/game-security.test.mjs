@@ -2,12 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
+import * as crypto from 'node:crypto';
 import ts from 'typescript';
 import bcrypt from 'bcryptjs';
 import pg from 'pg';
 import {PGlite} from '@electric-sql/pglite';
 import * as gameRequest from '../src/lib/security/game-request.ts';
 import {parseGame, newGame} from '../src/lib/tycoon.ts';
+import * as subdomain from '../src/lib/subdomain.ts';
 
 function load(file, dependencies) {
   const code = ts.transpileModule(readFileSync(new URL(file, import.meta.url),'utf8'), {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
@@ -18,6 +20,7 @@ function load(file, dependencies) {
   },module,module.exports);
   return module.exports;
 }
+const allocation=load('../src/lib/subdomain-allocation.ts',{'server-only':{},'node:crypto':crypto,'@/lib/subdomain':subdomain});
 const json = (body,options) => Response.json(body,options);
 const origin='https://business.jktl.com.ng';
 const req=(body,headers={})=>new Request(origin+'/api/tycoon',{method:'PUT',headers:{host:'business.jktl.com.ng',origin,'content-type':'application/json',...headers},body:typeof body==='string'?body:JSON.stringify(body)});
@@ -91,7 +94,7 @@ test('Business credential changes are atomic, single-use, revoke sessions and re
     assert.ok(attempts.find(r=>r.status==='rejected').reason instanceof limits.AuthRateLimitError);
     const buckets=(await db.query('SELECT bucket FROM domain_rate_limits')).rows;
     assert.ok(!JSON.stringify(buckets).includes('sensitive-account@example.test'));
-    const auth=load('../src/lib/db/auth.ts',{'bcryptjs':{default:bcrypt},'node:crypto':await import('node:crypto'),'./client':{getSql:()=>sql},'@/lib/security/auth-rate-limit':{authRateLimit:async()=>{}}});
+    const auth=load('../src/lib/db/auth.ts',{'bcryptjs':{default:bcrypt},'node:crypto':await import('node:crypto'),'./client':{getSql:()=>sql},'@/lib/security/auth-rate-limit':{authRateLimit:async()=>{}},'@/lib/subdomain-allocation':allocation});
     const a=randomUUID(),b=randomUUID(),org=randomUUID();
     const hash=await bcrypt.hash('old-local-password',4);
     for(const id of [a,b]){

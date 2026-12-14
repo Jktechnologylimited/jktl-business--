@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { headers } from "next/headers";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { getPublicSiteBySubdomain } from "@/lib/db/public";
 import { isProspectOrganization } from "@/lib/db/prospects";
 import {
@@ -24,21 +24,70 @@ function templateSite(
   }
   return { site, doc, template };
 }
-export const getBeautySite = cache(async (subdomain: string) =>
-  templateSite(await getPublicSiteBySubdomain(subdomain.toLowerCase())),
-);
+export const getBeautySite = cache(async (subdomain: string, path = "") => {
+  const site = await getPublicSiteBySubdomain(subdomain.toLowerCase());
+  await redirectPublicSiteAlias(site, subdomain, path);
+  return templateSite(site);
+});
+
+function hostname(value: string): string | null {
+  if (value.length > 259 || /[\s\\/@?#%]/.test(value)) return null;
+  const match = /^([^:]+)(?::([0-9]{1,5}))?$/.exec(value.toLowerCase());
+  if (!match || (match[2] && (Number(match[2]) < 1 || Number(match[2]) > 65535))) return null;
+  const name = match[1].replace(/\.$/, "");
+  return name.length <= 253 && name.split(".").every(label => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label)) ? name : null;
+}
+
 export function publicWebsiteOrigin(profile: {
   customDomainVerified: boolean;
   customDomain: string;
   subdomain: string;
 }) {
-  const host =
-    profile.customDomainVerified && profile.customDomain
-      ? profile.customDomain
-      : `${profile.subdomain}.${process.env.NEXT_PUBLIC_ROOT_DOMAIN || "jktl.com.ng"}`;
-  if (!/^[a-z0-9.-]+(?::\d+)?$/i.test(host))
-    throw Error("Invalid published host");
+  const host = profile.customDomainVerified && profile.customDomain
+    ? profile.customDomain
+    : `${profile.subdomain}.${process.env.NEXT_PUBLIC_ROOT_DOMAIN || "jktl.com.ng"}`;
+  // Published hosts are authorities only, never URLs, paths or credentials.
+  if (!hostname(host) || host.includes(":")) throw Error("Invalid published host");
   return `https://${host}`;
+}
+
+/** The original browser URL is forwarded by middleware, with client values
+ * overwritten. Set path/query separately so // or encoded paths cannot replace
+ * the trusted destination host. Return no redirect on an unrelated custom host. */
+export function publicSiteAliasLocation(
+  site: Awaited<ReturnType<typeof getPublicSiteBySubdomain>>,
+  requestedSubdomain: string,
+  requestHeaders: Headers,
+  fallbackPath = "",
+): string | null {
+  if (!site?.profile.published || site.profile.subdomain === requestedSubdomain.toLowerCase()) return null;
+  const host = hostname(requestHeaders.get("host") || ""),
+    root = hostname(process.env.NEXT_PUBLIC_ROOT_DOMAIN || "jktl.com.ng");
+  if (!host || !root || !(host === root || host.endsWith("." + root) || host === "localhost" || host.endsWith(".localhost") || host === "127.0.0.1")) return null;
+  let path = requestHeaders.get("x-jktl-public-pathname") || "/" + fallbackPath;
+  const rewritten = requestHeaders.get("x-jktl-public-subdomain") === requestedSubdomain.toLowerCase();
+  // Route params are decoded, while pathname retains escapes and case. The
+  // matched route already established which tenant owns this first segment.
+  const prefix = !rewritten && /^\/sites\/[^/]+(?=\/|$)/.exec(path)?.[0];
+  if (prefix) path = path.slice(prefix.length) || "/";
+  if (!path.startsWith("/") || /[\r\n\u0000]/.test(path)) return null;
+  const query = requestHeaders.get("x-jktl-public-search") || "";
+  if (query && (!query.startsWith("?") || /[\r\n\u0000]/.test(query))) return null;
+  const destination = new URL(publicWebsiteOrigin(site.profile));
+  destination.pathname = path;
+  destination.search = query;
+  return destination.href;
+}
+
+export async function redirectPublicSiteAlias(
+  site: Awaited<ReturnType<typeof getPublicSiteBySubdomain>>,
+  requestedSubdomain: string,
+  fallbackPath = "",
+) {
+  if (!site || site.profile.subdomain === requestedSubdomain.toLowerCase()) return;
+  const location = publicSiteAliasLocation(site, requestedSubdomain, await headers(), fallbackPath);
+  if (!location) notFound();
+  permanentRedirect(location);
 }
 export async function publicWebsiteBase(subdomain: string) {
   const host =
@@ -59,9 +108,10 @@ export async function beautyMetadata(
   path: string,
   loadedSite?: Awaited<ReturnType<typeof getPublicSiteBySubdomain>>,
 ): Promise<Metadata> {
+  if (loadedSite) await redirectPublicSiteAlias(loadedSite, subdomain, path);
   const { site, doc, template } = loadedSite
     ? templateSite(loadedSite)
-    : await getBeautySite(subdomain);
+    : await getBeautySite(subdomain, path);
   if (!websitePagePaths(template, doc).includes(path)) notFound();
   const meta = websitePageMeta(template, doc, path),
     url = publicWebsiteOrigin(site.profile) + "/" + path;

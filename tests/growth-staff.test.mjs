@@ -9,6 +9,8 @@ import { applyMigrationBatch } from "../scripts/sql-statements.mjs";
 import * as permissions from "../src/lib/admin-permissions.ts";
 import * as publications from "../src/lib/publications.ts";
 import * as supportModel from "../src/lib/support/model.ts";
+import * as crypto from "node:crypto";
+import * as subdomain from "../src/lib/subdomain.ts";
 function load(file, deps) {
   const m = { exports: {} };
   new Function(
@@ -31,6 +33,11 @@ function load(file, deps) {
   );
   return m.exports;
 }
+const allocation = load("../src/lib/subdomain-allocation.ts", {
+  "server-only": {},
+  "node:crypto": crypto,
+  "@/lib/subdomain": subdomain,
+});
 const ownerId = "10000000-0000-4000-8000-000000000001",
   userId = "10000000-0000-4000-8000-000000000002",
   otherUser = "10000000-0000-4000-8000-000000000003";
@@ -91,6 +98,7 @@ test("Growth staff use existing identity, least privilege, approved publishing, 
       bcryptjs: { default: bcrypt },
       "node:crypto": await import("node:crypto"),
       "./client": { getSql: () => sql },
+      "@/lib/subdomain-allocation": allocation,
     });
     const auth = load("../src/lib/db/admin-auth.ts", {
       "server-only": {},

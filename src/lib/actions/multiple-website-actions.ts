@@ -5,12 +5,14 @@ import {
   createWebsite,
   websiteList,
   saveWebsite,
+  renameWebsite,
 } from "@/lib/websites/service";
 import { getBusinessProfile } from "@/lib/db/organizations";
 import { requireSession } from "@/lib/session";
 import type { WebsiteDocument } from "@/lib/website-templates";
 import type { ActionResult } from "./types";
 import type { BusinessProfile } from "@/lib/types";
+import type { SubdomainContext } from "@/lib/subdomain";
 function message(e: unknown) {
   if ((e as { code?: string })?.code === "23505")
     return "That address was just taken. Choose another name or suggestion.";
@@ -27,8 +29,22 @@ export async function listBusinessWebsitesAction() {
 export async function checkWebsiteAddressAction(
   slug: string,
   exclude?: string,
+  context?: SubdomainContext & { name?: string },
 ) {
-  return addressCheck(slug, exclude);
+  return addressCheck(slug, exclude, context);
+}
+export async function renameBusinessWebsiteAction(input: { siteId: string; subdomain: string; previousSubdomain: string }) {
+  try {
+    const result = await renameWebsite(input);
+    revalidatePath("/business/website");
+    revalidatePath("/business/website/template");
+    revalidatePath("/admin");
+    if (result.previousSubdomain) revalidatePath("/sites/" + result.previousSubdomain, "layout");
+    revalidatePath("/sites/" + result.subdomain, "layout");
+    return { ok: true as const, subdomain: result.subdomain };
+  } catch (e) {
+    return { ok: false as const, error: message(e) };
+  }
 }
 export async function createBusinessWebsiteAction(input: {
   name: string;

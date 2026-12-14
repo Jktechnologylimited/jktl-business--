@@ -12,6 +12,7 @@ import { getIndustry } from "@/lib/industry";
 import type { AdminBusinessRow } from "@/lib/db/admin";
 import type { BusinessType } from "@/lib/types";
 import { BusinessRowActions } from "./business-row-actions";
+import { BusinessAddresses } from "./business-addresses";
 
 const ROOT_DOMAIN = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "jktl.com.ng";
 const ALL = "all";
@@ -23,7 +24,7 @@ const SUBSCRIPTION_META: Record<AdminBusinessRow["subscriptionStatus"], { label:
   inactive: { label: "Inactive", tone: "warning" },
 };
 
-export function AdminBusinessTable({ businesses, canCreateClientWebsite = false }: { businesses: AdminBusinessRow[]; canCreateClientWebsite?: boolean }) {
+export function AdminBusinessTable({ businesses, canCreateClientWebsite = false, canRenameAddresses = false }: { businesses: AdminBusinessRow[]; canCreateClientWebsite?: boolean; canRenameAddresses?: boolean }) {
   const [query, setQuery] = useState("");
   const [type, setType] = useState<string>(ALL);
 
@@ -77,12 +78,12 @@ export function AdminBusinessTable({ businesses, canCreateClientWebsite = false 
             <tbody className="divide-y divide-border">
               {filtered.map((b) => {
                 const sub = SUBSCRIPTION_META[b.subscriptionStatus];
-                const siteUrl = `https://${b.subdomain}.${ROOT_DOMAIN}`;
+                const siteUrl = b.subdomain ? `https://${b.subdomain}.${ROOT_DOMAIN}` : "";
                 return (
                   <tr key={b.organizationId} className="hover:bg-surface/60">
                     <td className="px-4 py-3">
                       <div className="font-medium text-ink">{b.displayName || b.organizationName}</div>
-                      <div className="text-xs text-ink-muted">{b.subdomain}.{ROOT_DOMAIN}</div>
+                      <div className="text-xs text-ink-muted">{b.subdomain ? `${b.subdomain}.${ROOT_DOMAIN}` : "No primary website address"}</div>
                       <div className="mt-1 flex flex-col gap-0.5 text-[11px] text-ink-faint">
                         {b.billingEmail && <a href={"mailto:"+b.billingEmail} className="text-blue-600 hover:underline">Billing: {b.billingEmail}</a>}
                         {b.ownerEmail || b.email ? (
@@ -122,7 +123,7 @@ export function AdminBusinessTable({ businesses, canCreateClientWebsite = false 
                     <td className="px-4 py-3 text-ink-muted">{formatRelativeDay(b.createdAt)}</td>
                     <td className="px-4 py-3">
                       <div className="flex flex-col gap-1.5">
-                        {b.published ? (
+                        {b.published && siteUrl ? (
                           <a
                             href={siteUrl}
                             target="_blank"
@@ -136,6 +137,7 @@ export function AdminBusinessTable({ businesses, canCreateClientWebsite = false 
                           organizationId={b.organizationId}
                           businessName={b.displayName || b.organizationName}
                         />
+                        {canRenameAddresses && <BusinessAddresses organizationId={b.organizationId} />}
                       </div>
                     </td>
                   </tr>

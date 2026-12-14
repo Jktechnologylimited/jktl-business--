@@ -155,12 +155,16 @@ export async function updateWebsiteSettings(orgId: string, patch: WebsiteSetting
   const sql = getSql();
   const rows = await sql`
     UPDATE business_profiles
-    SET subdomain = ${patch.subdomain}, tagline = ${patch.tagline}, theme_color = ${patch.themeColor},
+    SET tagline = ${patch.tagline}, theme_color = ${patch.themeColor},
         logo_url = ${patch.logoUrl}, cover_photo_url = ${patch.coverPhotoUrl}, published = ${patch.published},
         about_text = ${patch.aboutText}, instagram_url = ${patch.instagramUrl}, tiktok_url = ${patch.tiktokUrl},
         about_long = COALESCE(${patch.aboutLong ?? null}, about_long),
         facebook_url = ${patch.facebookUrl}, snapchat_url = ${patch.snapchatUrl}, font_pair_id = ${patch.fontPairId}
-    WHERE organization_id = ${orgId}
+    WHERE organization_id = ${orgId} AND subdomain = ${patch.subdomain}
+      AND (NOT ${patch.published} OR EXISTS(
+        SELECT 1 FROM website_subdomains r WHERE r.subdomain=business_profiles.subdomain
+          AND r.organization_id=business_profiles.organization_id AND r.site_id IS NULL AND NOT r.is_alias
+      ))
     RETURNING *
   `;
   return rows[0] ? mapProfile(rows[0]) : null;

@@ -1,5 +1,7 @@
 import test from "node:test";
-import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server.js";
+import { AsyncLocalStorage } from "node:async_hooks";
+globalThis.AsyncLocalStorage ??= AsyncLocalStorage;
+const { unstable_doesMiddlewareMatch } = await import("next/experimental/testing/server.js");
 test("middleware skips pass-through assets while retaining tenant and protected routes", () => {
   const source = readFileSync(
     new URL("../middleware.ts", import.meta.url),
@@ -24,7 +26,6 @@ test("middleware skips pass-through assets while retaining tenant and protected 
   for (const url of [
     "/template-photos/person.webp",
     "/fonts/body.woff2",
-    "/preview.mp4",
     "/api/site-metrics",
   ])
     assert.equal(matches(url), false, url);
@@ -36,6 +37,8 @@ test("middleware skips pass-through assets while retaining tenant and protected 
     "/sites/tenant",
     "/robots.txt",
     "/sitemap.xml",
+    "/preview.mp4",
+    "/sites/old-address/menu.pdf",
   ])
     assert.equal(matches(url), true, url);
 });
