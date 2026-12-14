@@ -1,6 +1,6 @@
 # Professional free website addresses
 
-Implementation prepared on 14 December 2026. No production deployment, database migration or customer rename has been performed.
+Implementation prepared on 14 December 2026. At the implementation handoff, no production deployment, database migration or customer rename had been performed. Release verification is recorded separately.
 
 ## Findings
 
@@ -51,7 +51,7 @@ The existing creation form suggests a name, permits editing, debounces checks an
 5. Provides the `website_subdomain_aliases` view and `website_address_changes` audit table.
 6. Replaces the existing trigger so a rename retains the old address as an alias in the same atomic operation.
 
-It does not rewrite any existing address, website ID, organization slug, content, ownership, invoice, subscription, analytics or customer record. Replay of migrations 073 and 086 is covered by tests, including existing aliases and historical names. The current deployment runner applies migration batches in one database transaction. Production migration has deliberately not been run during this task.
+It does not rewrite any existing address, website ID, organization slug, content, ownership, invoice, subscription, analytics or customer record. Replay of migrations 073 and 086 is covered by tests, including existing aliases and historical names. The current deployment runner applies migration batches in one database transaction. Production migration is applied by the deployment's existing prebuild step.
 
 ## Redirects, SEO and custom domains
 
@@ -84,9 +84,9 @@ Primary implementation files: `src/lib/subdomain.ts`, `src/lib/subdomain-allocat
 - All 41 domain-specific checks across the allocator, migration/reservation, website service, legacy save guards, administrator controls and redirects passed. Broader related template, Team, signup, handover, Sales, game-routing, indexing and CPU-regression suites also passed.
 - Real HTTP checks passed with isolated Next.js 16.4.2 applications under both webpack and Turbopack: wildcard/direct/file/sitemap aliases returned HTTP 308 with exact paths and queries; a verified custom host returned 200; an unverified custom-host alias returned 404. Redirects were HTTP responses, not streamed HTML refreshes.
 - Standalone TypeScript and focused ESLint passed. The complete webpack production build passed, including TypeScript, 598 generated pages and the discovered Proxy entry. Public customer sites remained dynamic.
-- A complete Turbopack build was also attempted with production credentials removed. This workspace prevented its PostCSS worker from binding a local port (`Operation not permitted`), so full-application Turbopack validation remains limited by the runtime. The isolated Turbopack routing checks passed. No framework or production build settings were changed as a workaround.
+- Production uses Next.js's supported `next build --webpack` command. The initial Vercel Turbopack build compiled, passed TypeScript and generated all pages, then failed because the adapter expected `server/middleware.js.nft.json`. In this installed Next.js version, the Proxy-to-middleware trace normalization is performed on the webpack path. The validated webpack output contains that trace and its dependencies. No framework upgrade or application routing changes are required for this build correction.
 - Full-repository lint reports 110 pre-existing errors and 16 warnings, primarily CommonJS browser fixtures and an unescaped apostrophe in `src/components/domains/partner-domain-order.tsx`. Focused checks on changed source files pass; unrelated lint issues were left unchanged. The build also prints an existing Next.js security advisory; no framework upgrade was included in this focused change.
 
 ## Release safeguards
 
-Review and deploy the code and migration together when authorized. The live preflight is clean, but migration intentionally stops if ownership becomes inconsistent before release. Do not remove aliases to free names for other customers. Do not roll back to the old rename trigger after customers have changed names: older code releases reservations and does not understand the retained alias namespace. No production rollout, live rename or live custom-domain activation has been performed here.
+Review and deploy the code and migration together when authorized. The live preflight is clean, but migration intentionally stops if ownership becomes inconsistent before release. Do not remove aliases to free names for other customers. Do not roll back to the old rename trigger after customers have changed names: older code releases reservations and does not understand the retained alias namespace. Implementation verification does not perform customer renames or live custom-domain activation.
