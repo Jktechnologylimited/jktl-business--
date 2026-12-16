@@ -5,7 +5,7 @@ import { query } from "@/lib/custom/service";
 import { authRateLimit } from "@/lib/security/auth-rate-limit";
 import * as store from "@/lib/client-websites/store";
 import * as service from "@/lib/client-websites/service";
-import { failureMessage, type DraftInput } from "@/lib/client-websites/model";
+import { failureMessage, type DraftInput, type PreviewSettingsInput } from "@/lib/client-websites/model";
 
 const refresh = () => revalidatePath("/admin/client-websites");
 export async function createClientWebsiteAction(input: DraftInput) {
@@ -34,9 +34,9 @@ export async function saveClientWebsiteAction(
     return { ok: false as const, error: failureMessage(e) };
   }
 }
-export async function createClientPreviewAction(id: string) {
+export async function createClientPreviewAction(id: string, settings?: PreviewSettingsInput) {
   try {
-    const result = await service.newPreview(id);
+    const result = await service.newPreview(id, settings);
     refresh();
     return { ok: true as const, ...result };
   } catch (e) {
@@ -45,13 +45,28 @@ export async function createClientPreviewAction(id: string) {
 }
 export async function revokeClientPreviewAction(id: string) {
   try {
-    const actor = await service.websiteOwner();
-    await store.setPreview(query, actor.id, id, null);
+    const preview=await service.managePreview(id,"revoke");
     refresh();
-    return { ok: true as const };
+    return { ok: true as const,preview };
   } catch (e) {
     return { ok: false as const, error: failureMessage(e) };
   }
+}
+export async function getClientPreviewAction(id:string) {
+  try{return {ok:true as const,preview:await service.previewInfo(id)};}
+  catch(e){return {ok:false as const,error:failureMessage(e)};}
+}
+export async function updateClientPreviewExpirationAction(id:string, settings:PreviewSettingsInput) {
+  try{const preview=await service.managePreview(id,"expiration",settings);refresh();return {ok:true as const,preview};}
+  catch(e){return {ok:false as const,error:failureMessage(e)};}
+}
+export async function reactivateClientPreviewAction(id:string, settings?:PreviewSettingsInput) {
+  try{const preview=await service.managePreview(id,"reactivate",settings);refresh();return {ok:true as const,preview};}
+  catch(e){return {ok:false as const,error:failureMessage(e)};}
+}
+export async function regenerateClientPreviewAction(id:string, settings?:PreviewSettingsInput) {
+  try{const preview=await service.managePreview(id,"rotate",settings);refresh();return {ok:true as const,preview,url:preview.url};}
+  catch(e){return {ok:false as const,error:failureMessage(e)};}
 }
 export async function inviteClientWebsiteOwnerAction(
   id: string,

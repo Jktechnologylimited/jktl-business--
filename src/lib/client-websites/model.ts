@@ -49,6 +49,7 @@ export type DraftCard = {
   updated_at: string;
   invite_delivery: string;
   preview_active?: boolean;
+  preview_status?: PreviewStatus;
   invite_expires_at?: string | null;
   site_published?: boolean;
 };
@@ -174,10 +175,43 @@ export function failureMessage(error: unknown) {
     return "That email or website address was just taken. Sign in if you already have an account, or choose another address and try again.";
   if (
     error instanceof Error &&
-    /^(Check |Choose |Must be|Lowercase |That name|Website content|Website draft|This invitation|The draft|Only the platform owner|Images must|Unsupported website|Please check|Too many requests|Use at least|Sign in|Email delivery|Invitation delivery|Your account|No more website)/.test(
+    /^(Check |Choose |Must be|Lowercase |That name|Website content|Website draft|This invitation|This preview|The preview|The draft|Only the platform owner|Images must|Unsupported website|Please check|Too many requests|Use at least|Sign in|Email delivery|Invitation delivery|Your account|No more website)/.test(
       error.message,
     )
   )
     return error.message;
   return "Could not complete this website request. Please reload and try again.";
+}
+
+export type PreviewExpiration = "never" | "7d" | "30d" | "60d" | "90d" | "custom";
+export type PreviewSettingsInput = { expiration: PreviewExpiration; expiresAt?: string };
+export type PreviewStatus = "not_created" | "active" | "expired" | "revoked";
+export type PreviewLinkInfo = {
+  status: PreviewStatus;
+  expiration: PreviewExpiration;
+  expiresAt: string | null;
+  url: string | null;
+  canReactivate: boolean;
+  handedOver: boolean;
+  createdAt: string | null;
+  updatedAt: string | null;
+  lastAccessedAt: string | null;
+};
+export function previewExpiry(input: PreviewSettingsInput = { expiration: "never" }, now = Date.now()): string | null {
+  if (!input || typeof input !== "object") throw Error("Check the preview expiration setting.");
+  if (input.expiration === "never") return null;
+  const days = ({ "7d": 7, "30d": 30, "60d": 60, "90d": 90 } as Record<string, number>)[input.expiration];
+  if (days) return new Date(now + days * 86400000).toISOString();
+  if (input.expiration !== "custom" || typeof input.expiresAt !== "string" ||
+      !/^\d{4}-\d\d-\d\dT/.test(input.expiresAt)) throw Error("Check the preview expiration setting.");
+  const expiry = Date.parse(input.expiresAt);
+  if (!Number.isFinite(expiry) || expiry <= now) throw Error("Choose a future preview expiration date.");
+  return new Date(expiry).toISOString();
+}
+export function previewStatus(row: Record<string, unknown>, now = Date.now()): PreviewStatus {
+  if (row.state === "CLAIMED" || row.preview_revoked_at || (!row.preview_hash && row.preview_created_at)) return "revoked";
+  if (!row.preview_hash) return "not_created";
+  const expires = row.preview_expires_at instanceof Date ? row.preview_expires_at.getTime() : new Date(String(row.preview_expires_at)).getTime();
+  if (row.preview_expires_at && expires <= now) return "expired";
+  return "active";
 }

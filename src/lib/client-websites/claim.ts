@@ -63,7 +63,7 @@ export async function claimWebsite(
  RETURNING id,organization_id
 ), accepted AS (
  UPDATE client_website_drafts d SET state='CLAIMED',claimed_at=now(),claimed_by=$4,organization_id=s.organization_id,site_id=s.id,
- preview_hash=NULL,preview_expires_at=NULL,invite_hash=NULL,invite_expires_at=NULL,updated_at=now()
+ preview_hash=NULL,preview_token=NULL,preview_expires_at=NULL,preview_expiration_mode='never',preview_revoked_at=now(),preview_updated_at=now(),invite_hash=NULL,invite_expires_at=NULL,updated_at=now()
  FROM new_site s WHERE d.id IN(SELECT id FROM eligible) AND d.state='INVITED' RETURNING d.id,d.organization_id,d.site_id
 ), logged AS (
  INSERT INTO distribution_audit(actor_id,event,detail) SELECT $4::text,'CLIENT_WEBSITE_ACCEPTED',jsonb_build_object('draft',id,'organization',organization_id,'site',site_id) FROM accepted RETURNING id

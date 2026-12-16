@@ -68,6 +68,7 @@ if (!url) {
       "084_founder_outreach.sql",
       "085_client_website_logos.sql",
       "086_professional_subdomains.sql",
+      "087_persistent_client_previews.sql",
     ].map((name) =>
       readFile(new URL(`../migrations/${name}`, import.meta.url), "utf8"),
     ),

@@ -8,7 +8,7 @@ import { hashPassword, validNewPassword } from "@/lib/db/auth";
 import { getWebsiteTemplate } from "@/lib/website-templates";
 import { addressSuggestions } from "@/lib/websites/model";
 import { subdomainFormatError } from "@/lib/subdomain";
-import { draftDocument, draftId, validToken, editWebsiteUrl } from "./model";
+import { draftDocument, draftId, validToken, editWebsiteUrl, previewExpiry, previewStatus, type PreviewSettingsInput, type PreviewLinkInfo, type PreviewExpiration } from "./model";
 import { claimWebsite } from "./claim";
 import * as store from "./store";
 
@@ -22,12 +22,51 @@ export function appOrigin() {
 export async function websiteOwner() {
   return requireAdminCapability("manage_client_websites");
 }
-export async function newPreview(id: string) {
+function previewLink(row: Record<string, unknown>): PreviewLinkInfo {
+  const date = (value: unknown): string | null => value ? (value instanceof Date ? value : new Date(String(value))).toISOString() : null;
+  const expiresAt = date(row.preview_expires_at);
+  const storedMode = row.preview_expiration_mode;
+  const expiration: PreviewExpiration = !expiresAt ? "never" :
+    ["7d","30d","60d","90d","custom"].includes(String(storedMode)) ? storedMode as PreviewExpiration : "custom";
+  const status=previewStatus(row);
+  const token = validToken(row.preview_token) && capabilityHash(row.preview_token)===row.preview_hash ? row.preview_token : null;
+  return { status,expiration,expiresAt,url:token ? `${appOrigin()}/website-preview/${token}` : null,
+    canReactivate:row.state!=="CLAIMED" && Boolean(row.preview_hash) && ["expired","revoked"].includes(status),
+    handedOver:row.state==="CLAIMED",createdAt:date(row.preview_created_at),updatedAt:date(row.preview_updated_at),lastAccessedAt:date(row.preview_last_accessed_at) };
+}
+export async function previewInfo(id: string) {
+  const actor=await websiteOwner();
+  return previewLink(await store.ownerPreview(query,actor.id,id));
+}
+export async function newPreview(id: string, settings?: PreviewSettingsInput) {
   const actor = await websiteOwner();
   await authRateLimit(actor.id, "client-website-preview", 30, 3600);
+  const expiresAt=previewExpiry(settings);
+  const existing=await store.ownerPreview(query,actor.id,id);
+  if(previewStatus(existing)==="active") {
+    const preview=previewLink(existing);
+    return {url:preview.url,preview};
+  }
+  if(previewStatus(existing)!=="not_created") throw Error("This preview already exists. Use Reactivate or Regenerate explicitly.");
   const token = randomBytes(32).toString("hex");
-  await store.setPreview(query, actor.id, id, capabilityHash(token));
-  return { url: `${appOrigin()}/website-preview/${token}` };
+  const preview=previewLink(await store.createPreview(query,actor.id,id,capabilityHash(token),token,expiresAt,settings?.expiration));
+  return {url:preview.url,preview};
+}
+export async function managePreview(id: string, operation: "expiration" | "revoke" | "reactivate" | "rotate", settings?: PreviewSettingsInput) {
+  const actor=await websiteOwner();
+  await authRateLimit(actor.id,"client-website-preview-manage",120,3600);
+  let row: Record<string,unknown>;
+  if(operation==="revoke")row=await store.revokePreview(query,actor.id,id);
+  else {
+    const expiry=previewExpiry(settings);
+    if(operation==="expiration")row=await store.updatePreviewExpiration(query,actor.id,id,expiry,settings?.expiration);
+    else if(operation==="reactivate")row=await store.reactivatePreview(query,actor.id,id,expiry,settings?.expiration);
+    else if(operation==="rotate") {
+      const token=randomBytes(32).toString("hex");
+      row=await store.rotatePreview(query,actor.id,id,capabilityHash(token),token,expiry,settings?.expiration);
+    } else throw Error("Check the preview action.");
+  }
+  return previewLink(row);
 }
 export async function sendInvitation(id: string, revision: number) {
   const actor = await websiteOwner();
@@ -70,8 +109,12 @@ export async function sendInvitationForOwner(actorId: string, id: string, revisi
         : "Email delivery failed. Check email settings and send the invitation again.",
     );
 }
-export async function publicPreview(raw: string) {
+export async function publicPreview(raw: string, requestIp?: string) {
   if (!validToken(raw)) return null;
+  if(requestIp!==undefined) {
+    try { await authRateLimit(requestIp.slice(0,64),"client-website-preview-read",120,60); }
+    catch(error){if(error instanceof Error && error.message==="Too many requests. Please try again shortly.")return null;throw error;}
+  }
   const row = await store.previewDraft(query, capabilityHash(raw));
   if (!row) return null;
   const template = getWebsiteTemplate(String(row.template_id));

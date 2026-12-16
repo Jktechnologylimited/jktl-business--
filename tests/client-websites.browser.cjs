@@ -44,13 +44,22 @@ const actions = file(
 import{templateDraft}from ${JSON.stringify(path.join(root, "src/lib/website-templates.ts"))};
 export const draftId='10000000-0000-4000-8000-000000000001',siteId='10000000-0000-4000-8000-000000000002',token='a'.repeat(64),organizationId='10000000-0000-4000-8000-000000000003';
 export async function uploadClientLogoAction(data){window.logoUploads=(window.logoUploads||0)+1;window.logoFilename=data.get('file').name;if(window.logoFail)return{ok:false,error:'Logo upload could not be completed. Please try again.'};if(window.holdLogoUpload)return new Promise(resolve=>{window.finishLogoUpload=()=>{window.holdLogoUpload=false;resolve({ok:true,url:'https://logos.example.test/client-logo.png'})}});return{ok:true,url:'https://logos.example.test/client-logo.png'};}
-export function reset(){const fixtureParams=new URLSearchParams(location.search),templateId=fixtureParams.get('template')||'law-firm';window.fixture={draft:{id:draftId,business_name:'Cedar Health Clinic',owner_name:'Client Owner',owner_email:'client@example.test',phone:'',business_type:'general',preferred_subdomain:'cedar-health',template_id:templateId,document:templateDraft(templateId,'Cedar Health Clinic'),revision:0,state:'DRAFT',invite_delivery:'NOT_SENT',preview_active:false,preview_expires_at:null,invite_expires_at:null,organization_id:null,site_id:null},delivery:'ACCEPTED'};if(fixtureParams.has('legacy'))delete window.fixture.draft.document.medicalLayoutVersion;}
+const fixtureKey=()=> 'client-preview-fixture:'+location.pathname+location.search;
+function persist(){if(new URLSearchParams(location.search).has('persist'))sessionStorage.setItem(fixtureKey(),JSON.stringify(window.fixture));}
+function previewInfo(){const p=window.fixture.preview,handedOver=draft().state==='CLAIMED';const status=handedOver?'revoked':p.revokedAt?'revoked':!p.exists?'not_created':p.expiresAt&&Date.parse(p.expiresAt)<=Date.now()?'expired':'active';return{status,expiration:p.expiration||'never',expiresAt:p.expiresAt,url:p.url,canReactivate:p.exists&&!handedOver&&['expired','revoked'].includes(status),handedOver,createdAt:p.createdAt,updatedAt:p.updatedAt,lastAccessedAt:p.lastAccessedAt};}
+function previewResult(){const preview=previewInfo();draft().preview_active=preview.status==='active';draft().preview_expires_at=preview.expiresAt;draft().preview_status=preview.status;persist();return{ok:true,preview,url:preview.url};}
+function expiration(settings={expiration:'never'}){window.lastPreviewSettings=settings;window.fixture.preview.expiration=settings.expiration;if(settings.expiration==='never')return null;if(settings.expiration==='custom')return settings.expiresAt;return new Date(Date.now()+Number(settings.expiration.slice(0,-1))*86400000).toISOString();}
+export function reset(){const fixtureParams=new URLSearchParams(location.search),templateId=fixtureParams.get('template')||'law-firm';window.previewCalls=[];window.previewGets=0;const saved=fixtureParams.has('persist')&&sessionStorage.getItem(fixtureKey());if(saved){window.fixture=JSON.parse(saved);return;}window.fixture={draft:{id:draftId,business_name:'Cedar Health Clinic',owner_name:'Client Owner',owner_email:'client@example.test',phone:'',business_type:'general',preferred_subdomain:'cedar-health',template_id:templateId,document:templateDraft(templateId,'Cedar Health Clinic'),revision:0,state:'DRAFT',invite_delivery:'NOT_SENT',preview_active:false,preview_expires_at:null,invite_expires_at:null,organization_id:null,site_id:null},delivery:'ACCEPTED',preview:{exists:false,url:null,expiresAt:null,revokedAt:null,createdAt:null,updatedAt:null,lastAccessedAt:null,rotations:0}};if(fixtureParams.has('legacy'))delete window.fixture.draft.document.medicalLayoutVersion;const state=fixtureParams.get('previewcase');if(['expired','revoked','legacy','claimed'].includes(state)){Object.assign(window.fixture.preview,{exists:true,url:state==='legacy'?null:location.origin+'/website-preview/'+token,createdAt:new Date(Date.now()-86400000).toISOString(),updatedAt:new Date().toISOString(),expiresAt:state==='expired'?new Date(Date.now()-3600000).toISOString():null,revokedAt:state==='revoked'?new Date().toISOString():null});if(state==='claimed')Object.assign(window.fixture.draft,{state:'CLAIMED',organization_id:organizationId,site_id:siteId});previewResult();}}
 const draft=()=>window.fixture.draft;
 export async function createClientWebsiteAction(input){window.createdInput=input;Object.assign(draft(),{business_name:input.businessName,owner_name:input.ownerName,owner_email:input.email,preferred_subdomain:input.subdomain,template_id:input.templateId,phone:input.phone,business_type:input.businessType,document:templateDraft(input.templateId,input.businessName,{logoUrl:input.logoUrl,email:input.businessEmail,phone:input.phone,address:input.address,city:input.city,state:input.state})});return{ok:true,id:draftId};}
-export async function saveClientWebsiteAction(id,revision,input,document){assertDraft(id,revision);Object.assign(draft(),{document,business_name:input.businessName,phone:input.phone,revision:revision+1});window.savedDocument=document;return{ok:true};}
+export async function saveClientWebsiteAction(id,revision,input,document){assertDraft(id,revision);Object.assign(draft(),{document,business_name:input.businessName,phone:input.phone,revision:revision+1});window.savedDocument=document;persist();return{ok:true};}
 function assertDraft(id,revision){if(id!==draft().id||revision!==draft().revision)throw Error('Fixture version conflict');}
-export async function createClientPreviewAction(){draft().preview_active=true;draft().preview_expires_at='2026-12-13T13:00:00.000Z';return{ok:true,url:location.origin+'/website-preview/'+token};}
-export async function revokeClientPreviewAction(){draft().preview_active=false;return{ok:true};}
+export async function getClientPreviewAction(){window.previewGets++;return previewResult();}
+export async function createClientPreviewAction(id,settings={expiration:'never'}){window.previewCalls.push({action:'create',settings});if(draft().state==='CLAIMED')return{ok:false,error:'Website draft has been handed over.'};if(window.fixture.preview.exists)return previewResult();Object.assign(window.fixture.preview,{exists:true,url:location.origin+'/website-preview/'+token,expiresAt:expiration(settings),revokedAt:null,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});return previewResult();}
+export async function revokeClientPreviewAction(){window.previewCalls.push({action:'revoke'});window.fixture.preview.revokedAt=new Date().toISOString();window.fixture.preview.updatedAt=new Date().toISOString();return previewResult();}
+export async function updateClientPreviewExpirationAction(id,settings){window.previewCalls.push({action:'expiration',settings});if(previewInfo().status!=='active')return{ok:false,error:'Use Reactivate preview to restore access explicitly.'};window.fixture.preview.expiresAt=expiration(settings);window.fixture.preview.updatedAt=new Date().toISOString();return previewResult();}
+export async function reactivateClientPreviewAction(id,settings){window.previewCalls.push({action:'reactivate',settings});if(!previewInfo().canReactivate)return{ok:false,error:'This preview cannot be reactivated.'};Object.assign(window.fixture.preview,{revokedAt:null,expiresAt:expiration(settings),updatedAt:new Date().toISOString()});return previewResult();}
+export async function regenerateClientPreviewAction(id,settings){window.previewCalls.push({action:'regenerate',settings});if(draft().state==='CLAIMED')return{ok:false,error:'Website draft has been handed over.'};const replacement=(++window.fixture.preview.rotations+10).toString(16).repeat(64);Object.assign(window.fixture.preview,{exists:true,url:location.origin+'/website-preview/'+replacement,revokedAt:null,expiresAt:expiration(settings),createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});return previewResult();}
 export async function inviteClientWebsiteOwnerAction(id,revision){assertDraft(id,revision);const delivery=window.fixture.delivery;Object.assign(draft(),{state:delivery==='FAILED'?'DRAFT':'INVITED',invite_delivery:delivery,revision:revision+1,invite_expires_at:'2026-12-08T13:00:00.000Z'});return delivery==='FAILED'?{ok:false,error:'Email delivery failed. Check email settings and send the invitation again.'}:delivery==='UNKNOWN'?{ok:false,error:'Invitation delivery could not be confirmed. The client may have received it.'}:{ok:true};}
 export async function checkClientWebsitePaymentAction(){window.paymentCheckCalls=(window.paymentCheckCalls||0)+1;return{ok:true};}
 export async function revokeClientWebsiteInvitationAction(){Object.assign(draft(),{state:'DRAFT',invite_delivery:'NOT_SENT',revision:draft().revision+1});return{ok:true};}
@@ -123,23 +132,18 @@ require("next/dist/compiled/webpack/webpack").webpack(
     },
     devtool: false,
   },
-  (error, stats) => {
+  async (error, stats) => {
     if (error || stats.hasErrors()) {
       console.error(error || stats.toString({ all: false, errors: true }));
       process.exitCode = 1;
       return;
     }
-    const cssRoot = [".next/static/css", ".next/static/chunks"]
-      .map(folder => path.join(root, folder))
-      .find(folder => fs.existsSync(folder) && fs.readdirSync(folder).some(name => name.endsWith(".css")));
-    if (!cssRoot) throw Error("Run a production build before browser checks; compiled styles are missing.");
-    const css = fs
-      .readdirSync(cssRoot)
-      .filter((f) => f.endsWith(".css"))
-      .map((f) =>
-        fs.readFileSync(path.join(cssRoot, f), "utf8"),
-      )
-      .join("\n");
+    // Current source utilities are checked without invoking Next prebuild or
+    // depending on another task's changing .next production output.
+    const stylesheet = path.join(root, "src/app/globals.css");
+    const { css } = await require("postcss")([
+      require("@tailwindcss/postcss")({ base: root }),
+    ]).process(fs.readFileSync(stylesheet, "utf8"), { from: stylesheet });
     const html =
       '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' +
       css +
@@ -189,6 +193,14 @@ require("next/dist/compiled/webpack/webpack").webpack(
             }),
             errors = [];
           page.setDefaultTimeout(12000);
+          await page.addInitScript(() => {
+            window.confirmations = [];
+            window.confirm = (message) => {
+              window.confirmations.push(message);
+              return window.allowConfirmation !== false;
+            };
+            Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text) => { window.copiedPreview = text; } } });
+          });
           page.on("pageerror", (error) => errors.push(error.message));
           page.on("dialog", (dialog) => dialog.accept());
           await page.route("**/*", route => {
@@ -298,10 +310,9 @@ require("next/dist/compiled/webpack/webpack").webpack(
             .getByRole("status")
             .filter({ hasText: "Preview link revoked." })
             .waitFor();
-          assert.equal(
-            await page.getByLabel("View-only preview URL").count(),
-            0,
-          );
+          assert.match(await page.getByLabel("View-only preview URL").inputValue(), /\/website-preview\/a{64}$/);
+          assert.equal(await page.getByRole("link", { name: "Open preview", exact: true }).count(), 0);
+          assert.equal(await page.getByRole("button", { name: "Copy link", exact: true }).isEnabled(), true);
           await page.getByRole("button", { name: "3. Hand over" }).click();
           await page.evaluate(() => (window.fixture.delivery = "FAILED"));
           await page
@@ -620,6 +631,112 @@ require("next/dist/compiled/webpack/webpack").webpack(
             assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
           }
           assert.deepEqual(errors,[]);
+          // Persistent preview lifecycle uses the actual Share Preview screen.
+          // Only fixture server actions run; every state transition is explicit.
+          await page.goto(base + '/admin/client-websites?persist=1');
+          assert.equal(await page.evaluate(() => window.previewGets), 0, 'Preview settings load only when requested');
+          await page.getByRole('button', { name: '2. Share preview', exact: true }).click();
+          await page.getByRole('heading', { name: 'Preview Link', exact: true }).waitFor();
+          const expirationSelect = () => page.getByLabel('Expiration', { exact: true });
+          await expirationSelect().waitFor();
+          assert.equal(await expirationSelect().inputValue(), 'never');
+          await page.getByRole('button', { name: 'Create preview link', exact: true }).click();
+          await page.getByLabel('View-only preview URL', { exact: true }).waitFor();
+          const permanentUrl = await page.getByLabel('View-only preview URL', { exact: true }).inputValue();
+          assert.equal(await page.evaluate(() => window.fixture.preview.expiresAt), null);
+          assert.equal(await page.evaluate(() => window.lastPreviewSettings.expiration), 'never');
+          await page.getByRole('button', { name: 'Copy link', exact: true }).click();
+          assert.equal(await page.evaluate(() => window.copiedPreview), permanentUrl);
+          await page.reload();
+          await page.getByRole('button', { name: '2. Share preview', exact: true }).click();
+          await page.getByLabel('View-only preview URL', { exact: true }).waitFor();
+          assert.equal(await page.getByLabel('View-only preview URL', { exact: true }).inputValue(), permanentUrl, 'Reloading does not rotate the link');
+          assert.equal(await expirationSelect().inputValue(), 'never');
+          for (const days of [7, 30, 60, 90]) {
+            await expirationSelect().selectOption(days + 'd');
+            await page.getByRole('button', { name: 'Save expiration', exact: true }).click();
+            await page.waitForFunction(days => window.fixture.preview.expiration === days + 'd', days);
+            assert.equal(await page.getByLabel('View-only preview URL', { exact: true }).inputValue(), permanentUrl);
+            assert.equal(await page.evaluate(() => window.lastPreviewSettings.expiration), days + 'd');
+            const remaining = await page.evaluate(() => Date.parse(window.fixture.preview.expiresAt) - Date.now());
+            assert.ok(Math.abs(remaining - days * 86400000) < 15000, 'Preset expiration is persisted');
+            await page.waitForFunction(() => ![...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Save expiration')?.disabled);
+          }
+          await expirationSelect().selectOption('custom');
+          const futureDate = new Date(Date.now() + 120 * 86400000).toISOString().slice(0, 16);
+          await page.getByLabel('Custom expiration', { exact: true }).fill(futureDate);
+          await page.getByRole('button', { name: 'Save expiration', exact: true }).click();
+          await page.waitForFunction(() => window.fixture.preview.expiration === 'custom');
+          assert.ok(await page.evaluate(() => Date.parse(window.lastPreviewSettings.expiresAt) > Date.now()));
+          assert.equal(await page.getByLabel('View-only preview URL', { exact: true }).inputValue(), permanentUrl);
+          await expirationSelect().selectOption('never');
+          await page.getByRole('button', { name: 'Save expiration', exact: true }).click();
+          await page.waitForFunction(() => window.fixture.preview.expiresAt === null);
+          // Another authorized session can revoke between a render and save.
+          // The failed save must refresh status rather than reopen stale access.
+          await page.waitForFunction(() => ![...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Save expiration')?.disabled);
+          await page.evaluate(() => { window.fixture.preview.revokedAt = new Date().toISOString(); });
+          await page.getByRole('button', { name: 'Save expiration', exact: true }).click();
+          await page.getByRole('button', { name: 'Reactivate preview', exact: true }).waitFor();
+          assert.equal(await page.getByRole('link', { name: 'Open preview', exact: true }).count(), 0);
+          await expirationSelect().selectOption('never');
+          await page.getByRole('button', { name: 'Reactivate preview', exact: true }).click();
+          await page.getByRole('link', { name: 'Open preview', exact: true }).waitFor();
+          assert.equal(await page.getByLabel('View-only preview URL', { exact: true }).inputValue(), permanentUrl);
+          await page.waitForFunction(() => ![...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Revoke preview link')?.disabled);
+          await page.evaluate(() => window.allowConfirmation = false);
+          const beforeRevoke = await page.evaluate(() => window.previewCalls.filter(call => call.action === 'revoke').length);
+          await page.getByRole('button', { name: 'Revoke preview link', exact: true }).click();
+          assert.equal(await page.evaluate(() => window.previewCalls.filter(call => call.action === 'revoke').length), beforeRevoke, 'Cancellation does not revoke access');
+          await page.evaluate(() => window.allowConfirmation = true);
+          await page.getByRole('button', { name: 'Revoke preview link', exact: true }).click();
+          await page.getByRole('button', { name: 'Reactivate preview', exact: true }).waitFor();
+          assert.equal(await page.getByRole('link', { name: 'Open preview', exact: true }).count(), 0);
+          assert.equal(await page.getByLabel('View-only preview URL', { exact: true }).inputValue(), permanentUrl);
+          await expirationSelect().selectOption('never');
+          await page.getByRole('button', { name: 'Reactivate preview', exact: true }).click();
+          await page.getByRole('link', { name: 'Open preview', exact: true }).waitFor();
+          assert.equal(await page.getByLabel('View-only preview URL', { exact: true }).inputValue(), permanentUrl, 'Explicit reactivation preserves the URL');
+          await page.getByRole('button', { name: 'Regenerate preview link', exact: true }).click();
+          await page.waitForFunction(url => window.fixture.preview.url !== url, permanentUrl);
+          assert.notEqual(await page.getByLabel('View-only preview URL', { exact: true }).inputValue(), permanentUrl);
+          assert.equal(await page.evaluate(() => window.previewCalls.filter(call => call.action === 'regenerate').length), 1);
+          assert.equal(await page.evaluate(() => window.fixture.draft.state), 'DRAFT', 'Preview activity does not advance website approval or handover');
+          await page.screenshot({ path: path.join(dir, `persistent-preview-${width}.png`), fullPage: false });
+          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
+          for (const state of ['expired', 'revoked']) {
+            await page.goto(base + '/admin/client-websites?previewcase=' + state);
+            await page.getByRole('button', { name: '2. Share preview', exact: true }).click();
+            await page.getByRole('button', { name: 'Reactivate preview', exact: true }).waitFor();
+            assert.equal(await page.getByRole('link', { name: 'Open preview', exact: true }).count(), 0);
+            const saveExpiration = page.getByRole('button', { name: 'Save expiration', exact: true });
+            assert.ok(await saveExpiration.count() === 0 || await saveExpiration.isDisabled(), 'Inactive links cannot be restored by editing expiration');
+            await expirationSelect().selectOption('never');
+            await page.getByRole('button', { name: 'Reactivate preview', exact: true }).click();
+            await page.getByRole('link', { name: 'Open preview', exact: true }).waitFor();
+            assert.equal(await page.evaluate(() => window.previewCalls.filter(call => call.action === 'reactivate').length), 1);
+          }
+          await page.goto(base + '/admin/client-websites?previewcase=legacy');
+          await page.getByRole('button', { name: '2. Share preview', exact: true }).click();
+          await page.getByRole('heading', { name: 'Preview Link', exact: true }).waitFor();
+          await expirationSelect().waitFor();
+          assert.equal(await page.getByLabel('View-only preview URL', { exact: true }).count(), 0);
+          assert.equal(await page.getByRole('button', { name: 'Copy link', exact: true }).count(), 0);
+          await expirationSelect().selectOption('30d');
+          await page.getByRole('button', { name: 'Save expiration', exact: true }).click();
+          await page.waitForFunction(() => window.fixture.preview.expiration === '30d');
+          assert.equal(await page.evaluate(() => window.fixture.preview.url), null, 'Changing legacy expiration preserves the original unknown URL');
+          assert.equal(await page.evaluate(() => window.previewCalls.filter(call => call.action === 'regenerate').length), 0);
+          await page.getByRole('button', { name: 'Regenerate preview link', exact: true }).click();
+          await page.getByLabel('View-only preview URL', { exact: true }).waitFor();
+          await page.goto(base + '/admin/client-websites?previewcase=claimed');
+          await page.getByRole('button', { name: '2. Share preview', exact: true }).click();
+          await page.getByRole('heading', { name: 'Preview Link', exact: true }).waitFor();
+          for (const name of ['Create preview link', 'Reactivate preview', 'Regenerate preview link'])
+            assert.equal(await page.getByRole('button', { name, exact: true }).count(), 0, 'Handover closes preview controls');
+          assert.equal(await page.getByRole('link', { name: 'Open preview', exact: true }).count(), 0);
+          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
+          assert.deepEqual(errors, []);
           console.log(
             JSON.stringify({
               width,
@@ -627,6 +744,7 @@ require("next/dist/compiled/webpack/webpack").webpack(
               create: "pass",
               save: "pass",
               preview: "navigation and no account access",
+              previewLifecycle: "permanent links, stable reloads, optional expiration, explicit revoke/reactivate/rotation and handover closure passed",
               proof: "JKTL work and fixture review below demo; safe external links; no horizontal overflow",
               layouts: "three legacy med-spa drafts can opt into their new layout without replacing content",
               delivery: "failed, unknown, accepted and revoke passed",

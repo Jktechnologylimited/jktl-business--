@@ -5,10 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   Save,
   Monitor,
-  Link2,
   Mail,
-  Copy,
-  ExternalLink,
   ShieldCheck,
   LoaderCircle,
   Search,
@@ -38,6 +35,7 @@ import {
 import * as actions from "@/lib/actions/client-website-actions";
 import { formatShortDate, formatKobo } from "@/lib/format";
 import { ClientLogoField } from "./logo-field";
+import { ClientPreviewSettings } from "./preview-settings";
 const inputClass =
   "mt-2 block w-full rounded-lg border border-border bg-paper px-3 py-3 text-sm text-ink placeholder:text-ink-faint disabled:opacity-60";
 const buttonClass =
@@ -273,7 +271,6 @@ function Editor({ draft }: { draft: DraftDetail }) {
     [uploadingLogo, setUploadingLogo] = useState(false),
     [error, setError] = useState(""),
     [message, setMessage] = useState(""),
-    [previewUrl, setPreviewUrl] = useState(""),
     [search, setSearch] = useState(""),
     [tab, setTab] = useState("website");
   const locked = draft.state !== "DRAFT",
@@ -289,7 +286,7 @@ function Editor({ draft }: { draft: DraftDetail }) {
     )
     .slice(0, 12);
   async function run(
-    task: () => Promise<{ ok: boolean; error?: string; url?: string }>,
+    task: () => Promise<{ ok: boolean; error?: string }>,
     success: string,
     refreshOnFailure = false,
   ) {
@@ -303,7 +300,6 @@ function Editor({ draft }: { draft: DraftDetail }) {
         setError(result.error || "Could not complete this action.");
         if (refreshOnFailure) router.refresh();
       } else {
-        if (result.url) setPreviewUrl(result.url);
         setMessage(success);
         router.refresh();
       }
@@ -395,6 +391,7 @@ function Editor({ draft }: { draft: DraftDetail }) {
       )}
       {claimed ? (
         <div className="mt-6 space-y-4">
+          {tab === "share" && <ClientPreviewSettings key={draft.id} draftId={draft.id} />}
           <ShieldCheck size={28} className="text-success" aria-hidden="true" />
           <h3 className="text-lg font-semibold">
             The client now manages this website
@@ -549,117 +546,8 @@ function Editor({ draft }: { draft: DraftDetail }) {
             </div>
           )}
           {tab === "share" && (
-            <div className="mt-6 space-y-5">
-              <h3 className="text-lg font-semibold">
-                Let the client check the website first
-              </h3>
-              <p className="max-w-2xl text-sm leading-7 text-ink-muted">
-                This view-only link works without signup. The client can explore
-                the saved pages and check desktop or mobile layouts. It cannot
-                create an account, edit the draft, book a service or take a
-                payment.
-              </p>
-              <p className="text-xs leading-6 text-ink-muted">
-                Preview links expire after seven days. Anyone with the link can
-                view the draft. Creating a replacement immediately closes the
-                previous link.
-              </p>
-              <div className="flex flex-wrap gap-3">
-                <button
-                  className={`${buttonClass} bg-primary text-on-primary`}
-                  disabled={busy || uploadingLogo || editing.dirty}
-                  onClick={() => {
-                    if (
-                      draft.preview_active &&
-                      !window.confirm(
-                        "Replace the preview link? The previous link will stop working.",
-                      )
-                    )
-                      return;
-                    void run(
-                      () => actions.createClientPreviewAction(draft.id),
-                      "View-only preview link created.",
-                    );
-                  }}
-                >
-                  <Link2 size={16} aria-hidden="true" />
-                  {draft.preview_active
-                    ? "Replace preview link"
-                    : "Create preview link"}
-                </button>
-                {draft.preview_active && (
-                  <button
-                    className={buttonClass}
-                    disabled={busy}
-                    onClick={() => {
-                      if (!window.confirm("Close the client’s preview link?"))
-                        return;
-                      setPreviewUrl("");
-                      void run(
-                        () => actions.revokeClientPreviewAction(draft.id),
-                        "Preview link revoked.",
-                      );
-                    }}
-                  >
-                    Revoke preview link
-                  </button>
-                )}
-              </div>
-              {draft.preview_active && draft.preview_expires_at && (
-                <p className="text-xs text-ink-muted">
-                  Expires {formatShortDate(String(draft.preview_expires_at))}.
-                </p>
-              )}
-              {draft.preview_active && !previewUrl && (
-                <p className="text-sm leading-7 text-ink-muted">
-                  The current link is active. If you no longer have it, replace
-                  it to copy a new link.
-                </p>
-              )}
-              {previewUrl && (
-                <div className="space-y-3 rounded-xl border border-border bg-surface p-4">
-                  <p className="text-xs leading-6 text-ink-muted">
-                    Copy this link before leaving the page. You can replace or
-                    revoke it later.
-                  </p>
-                  <label className="block text-sm font-semibold">
-                    View-only preview URL
-                    <input
-                      className={inputClass}
-                      value={previewUrl}
-                      readOnly
-                      onFocus={(e) => e.target.select()}
-                    />
-                  </label>
-                  <div className="flex flex-wrap gap-3">
-                    <button
-                      className={buttonClass}
-                      onClick={async () => {
-                        try {
-                          await navigator.clipboard.writeText(previewUrl);
-                          setMessage("Preview link copied.");
-                        } catch {
-                          setError(
-                            "Copy the preview URL from the field above.",
-                          );
-                        }
-                      }}
-                    >
-                      <Copy size={16} aria-hidden="true" />
-                      Copy link
-                    </button>
-                    <a
-                      href={previewUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={buttonClass}
-                    >
-                      <ExternalLink size={16} aria-hidden="true" />
-                      Open preview
-                    </a>
-                  </div>
-                </div>
-              )}
+            <div className="mt-6">
+              <ClientPreviewSettings key={draft.id} draftId={draft.id} disabled={busy || uploadingLogo} unsavedChanges={editing.dirty} />
             </div>
           )}
           {tab === "handover" && (

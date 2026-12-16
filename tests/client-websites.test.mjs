@@ -73,7 +73,7 @@ async function fixture() {
   CREATE TABLE organization_members(id uuid DEFAULT gen_random_uuid(),organization_id uuid REFERENCES organizations(id),user_id uuid REFERENCES users(id),name text,email text,role text,title text,active boolean);
   CREATE TABLE infrastructure_accounts(id uuid DEFAULT gen_random_uuid(),organization_id uuid REFERENCES organizations(id),renewal_date timestamptz);
   CREATE TABLE website_metric_events(organization_id uuid,created_at timestamptz DEFAULT now());
-  CREATE TABLE distribution_audit(id uuid DEFAULT gen_random_uuid(),actor_id text,event text,detail jsonb);
+  CREATE TABLE distribution_audit(id uuid DEFAULT gen_random_uuid(),actor_id text,event text,detail jsonb,created_at timestamptz DEFAULT now());
   INSERT INTO users(id,name,email,password_hash) VALUES('${existingUser}','Existing Owner','existing@example.test','KEEP-PASSWORD');
   INSERT INTO organizations(id,name,slug) VALUES('${existingOrg}','Existing Business','existing-business'),('${foreignOrg}','Another Business','another-business');
   INSERT INTO business_profiles(organization_id,business_type,display_name,subdomain,website_document,published) VALUES('${existingOrg}','general','Existing Business','already-taken','{"headline":"KEEP EXISTING CONTENT"}',true);
@@ -90,6 +90,7 @@ async function fixture() {
   );
   await db.exec(migration);
   await db.exec(migration);
+  await db.exec(readFileSync(new URL("../migrations/087_persistent_client_previews.sql", import.meta.url), "utf8"));
   const q = async (sql, params = []) => (await db.query(sql, params)).rows;
   return { db, q };
 }
@@ -570,7 +571,7 @@ test("expired/revoked links, a disabled creator, wrong-account claims and foreig
   }
 });
 
-test("owner actions enforce roles, store only token hashes, report email uncertainty and use existing password/session helpers on acceptance", async () => {
+test("owner actions enforce roles, validate preview capability hashes, report email uncertainty and use existing password/session helpers on acceptance", async () => {
   const { db, q } = await fixture();
   try {
     let role = "owner",
@@ -590,6 +591,7 @@ test("owner actions enforce roles, store only token hashes, report email uncerta
     });
     const service = load("../src/lib/client-websites/service.ts", {
       "server-only": {},
+      "next/headers": { headers: async () => new Headers({ "x-real-ip": "192.0.2.17" }) },
       "@/lib/custom/service": { query: q },
       "@/lib/admin-session": {
         requireAdminCapability: async (cap) => {
@@ -645,7 +647,11 @@ test("owner actions enforce roles, store only token hashes, report email uncerta
           templates.templateDraft(input.templateId),
         ),
       () => actions.createClientPreviewAction(id),
+      () => actions.getClientPreviewAction(id),
+      () => actions.updateClientPreviewExpirationAction(id, { expiration: "never" }),
       () => actions.revokeClientPreviewAction(id),
+      () => actions.reactivateClientPreviewAction(id, { expiration: "never" }),
+      () => actions.regenerateClientPreviewAction(id, { expiration: "never" }),
       () => actions.inviteClientWebsiteOwnerAction(id, 0),
       () => actions.revokeClientWebsiteInvitationAction(id),
     ])
@@ -665,6 +671,7 @@ test("owner actions enforce roles, store only token hashes, report email uncerta
       hash(viewToken),
     );
     assert.notEqual(viewToken, hash(viewToken));
+    assert.equal("preview_token" in (await store.ownerDraft(q, actor, id)), false);
     assert.equal(await service.publicInvitation(viewToken), null);
     delivery = { ok: false, uncertain: true };
     await assert.rejects(

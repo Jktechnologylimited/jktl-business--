@@ -26,7 +26,7 @@ async function fixture(complete=false){
       await db.exec(readFileSync(new URL('../migrations/'+name,import.meta.url),'utf8').replace(/CREATE EXTENSION IF NOT EXISTS pgcrypto;/g,''));
     await db.query(`INSERT INTO admin_users(id,name,email,password_hash,role) VALUES($1,'Owner','logo-owner@example.test','test','owner'),($2,'Other owner','other-logo@example.test','test','owner'),($3,'Support','logo-support@example.test','test','support')`,[owner,other,support]);
   }else{
-    await db.exec('CREATE TABLE admin_users(id uuid PRIMARY KEY,role text,disabled_at timestamptz,staff_revoked_at timestamptz); CREATE TABLE distribution_audit(actor_id text,event text,detail jsonb);');
+    await db.exec('CREATE TABLE admin_users(id uuid PRIMARY KEY,role text,disabled_at timestamptz,staff_revoked_at timestamptz); CREATE TABLE distribution_audit(actor_id text,event text,detail jsonb,created_at timestamptz DEFAULT now());');
     await db.query(`INSERT INTO admin_users(id,role) VALUES($1,'owner'),($2,'owner'),($3,'support')`,[owner,other,support]);
   }
   const migration=readFileSync(new URL('../migrations/085_client_website_logos.sql',import.meta.url),'utf8');
