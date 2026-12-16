@@ -1,37 +1,40 @@
 /**
- * Every font this app loads, in one place, so nothing gets imported
- * twice. `next/font/google` self-hosts Google fonts at build time (no runtime
- * request to Google) and exposes it as a CSS custom property via
- * `variable` — it works the same whether imported into a server or a
- * client component, since the actual font-loading happens at build time,
- * not in whatever module imports the result.
+ * Every font this app loads is bundled locally and exposed through its
+ * existing CSS variable. Production builds do not depend on Google Fonts
+ * response URLs or network availability.
  *
  * The dashboard uses Plus Jakarta Sans throughout its interface, matching
  * the Main site. Customer websites retain seven independent font pairings,
  * including the classic Cormorant Garamond / Plus Jakarta Sans pairing.
- * Fraunces, Space Grotesk, Playfair Display and Poppins are bundled locally
- * to avoid Google font URL resolver failures while retaining their existing
- * typefaces, weights and CSS variables.
+ * Typeface choices, weights and saved font-pair identifiers are preserved.
  */
 import localFont from "next/font/local";
-import {
-  Cormorant_Garamond,
-  Plus_Jakarta_Sans,
-  JetBrains_Mono,
-  Baloo_2,
-  Quicksand,
-  Work_Sans,
-  Bebas_Neue,
-  Manrope,
-  Inter,
-} from "next/font/google";
+export const cormorantGaramond = localFont({
+  src: "./fonts/cormorant-garamond-variable.woff2",
+  weight: "500 700", style: "normal", variable: "--font-cormorant-garamond",
+  display: "swap", adjustFontFallback: "Times New Roman",
+});
+export const plusJakartaSans = localFont({
+  src: "./fonts/plus-jakarta-sans-variable.woff2",
+  weight: "200 800", style: "normal", variable: "--font-plus-jakarta-sans",
+  display: "swap", adjustFontFallback: "Arial",
+});
+export const jetBrainsMono = localFont({
+  src: "./fonts/jetbrains-mono-variable.woff2",
+  weight: "100 800", style: "normal", variable: "--font-jetbrains-mono",
+  display: "swap", adjustFontFallback: "Arial",
+});
 
-export const cormorantGaramond = Cormorant_Garamond({ subsets: ["latin"], weight: ["500", "600", "700"], variable: "--font-cormorant-garamond", display: "swap" });
-export const plusJakartaSans = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-plus-jakarta-sans", display: "swap" });
-export const jetBrainsMono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains-mono", display: "swap" });
-
-export const baloo2 = Baloo_2({ subsets: ["latin"], weight: ["600", "700"], variable: "--font-baloo-2", display: "swap" });
-export const quicksand = Quicksand({ subsets: ["latin"], variable: "--font-quicksand", display: "swap" });
+export const baloo2 = localFont({
+  src: "./fonts/baloo-2-variable.woff2",
+  weight: "600 700", style: "normal", variable: "--font-baloo-2",
+  display: "swap", adjustFontFallback: "Arial",
+});
+export const quicksand = localFont({
+  src: "./fonts/quicksand-variable.woff2",
+  weight: "300 700", style: "normal", variable: "--font-quicksand",
+  display: "swap", adjustFontFallback: "Arial",
+});
 
 export const playfairDisplay = localFont({
   src: "./fonts/playfair-display-variable.ttf",
@@ -60,10 +63,22 @@ export const fraunces = localFont({
   display: "swap",
   adjustFontFallback: "Times New Roman",
 });
-export const workSans = Work_Sans({ subsets: ["latin"], variable: "--font-work-sans", display: "swap" });
+export const workSans = localFont({
+  src: "./fonts/work-sans-variable.woff2",
+  weight: "100 900", style: "normal", variable: "--font-work-sans",
+  display: "swap", adjustFontFallback: "Arial",
+});
 
-export const bebasNeue = Bebas_Neue({ subsets: ["latin"], weight: "400", variable: "--font-bebas-neue", display: "swap" });
-export const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope", display: "swap" });
+export const bebasNeue = localFont({
+  src: "./fonts/bebas-neue-regular.woff2",
+  weight: "400", style: "normal", variable: "--font-bebas-neue",
+  display: "swap", adjustFontFallback: "Arial",
+});
+export const manrope = localFont({
+  src: "./fonts/manrope-variable.woff2",
+  weight: "200 800", style: "normal", variable: "--font-manrope",
+  display: "swap", adjustFontFallback: "Arial",
+});
 
 export const spaceGrotesk = localFont({
   src: "./fonts/space-grotesk-variable.ttf",
@@ -73,7 +88,11 @@ export const spaceGrotesk = localFont({
   display: "swap",
   adjustFontFallback: "Arial",
 });
-export const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
+export const inter = localFont({
+  src: "./fonts/inter-variable.woff2",
+  weight: "100 900", style: "normal", variable: "--font-inter",
+  display: "swap", adjustFontFallback: "Arial",
+});
 
 /** Every font `.variable` used anywhere in the site-font system — applied
  * together on the public site's root so all their CSS custom properties are

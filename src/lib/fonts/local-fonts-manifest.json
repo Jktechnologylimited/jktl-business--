@@ -1,0 +1,226 @@
+{
+  "sourceRepository": "https://github.com/google/fonts",
+  "sourceRevision": "99c71a05dd6b9e1224bd42d3ecef52ad91f72f65",
+  "license": "SIL Open Font License 1.1; each family license retained alongside the asset",
+  "container": "WOFF2, converted with fontTools and existing Node.js Brotli; no glyphs or language coverage removed. Inter optical size is fixed at its official default14 while wght remains variable; other families retain their source variable axes.",
+  "fonts": [
+    {
+      "family": "Cormorant Garamond",
+      "file": "cormorant-garamond-variable.woff2",
+      "originalFile": "CormorantGaramond[wght].ttf",
+      "sourceUrl": "https://raw.githubusercontent.com/google/fonts/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/cormorantgaramond/CormorantGaramond%5Bwght%5D.ttf",
+      "licenseFile": "CORMORANT-GARAMOND-OFL.txt",
+      "licenseUrl": "https://raw.githubusercontent.com/google/fonts/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/cormorantgaramond/OFL.txt",
+      "sourceSha256": "b20b7d9626dd956b2c5e558692ad328b1f19e3275e2782db4fa07670d83f35e0",
+      "sha256": "1c7136dcfe2ba0c22bd2e4ab48467813cb6dd7b5728a73920dd9eb6452b8a558",
+      "sourceBytes": 1195560,
+      "bytes": 209428,
+      "style": "normal",
+      "axes": {
+        "wght": {
+          "min": 300.0,
+          "default": 300.0,
+          "max": 700.0
+        }
+      },
+      "staticWeight": null,
+      "glyphs": 3241,
+      "verified": "All glyph outlines, character coverage, metrics and variable font tables preserved"
+    },
+    {
+      "family": "Plus Jakarta Sans",
+      "file": "plus-jakarta-sans-variable.woff2",
+      "originalFile": "PlusJakartaSans[wght].ttf",
+      "sourceUrl": "https://raw.githubusercontent.com/google/fonts/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/plusjakartasans/PlusJakartaSans%5Bwght%5D.ttf",
+      "licenseFile": "PLUS-JAKARTA-SANS-OFL.txt",
+      "licenseUrl": "https://raw.githubusercontent.com/google/fonts/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/plusjakartasans/OFL.txt",
+      "sourceSha256": "89b3fb38aa0d275d7a731d0d817a4f1622b316b4d7fbdedcf02ee9099ff68bc8",
+      "sha256": "7c59703703f40fb5ff0d634b2a15c9d72dab6377841bd273eb4c8ce9a02f0143",
+      "sourceBytes": 176288,
+      "bytes": 60636,
+      "style": "normal",
+      "axes": {
+        "wght": {
+          "min": 200.0,
+          "default": 400.0,
+          "max": 800.0
+        }
+      },
+      "staticWeight": null,
+      "glyphs": 1188,
+      "verified": "All glyph outlines, character coverage, metrics and variable font tables preserved"
+    },
+    {
+      "family": "JetBrains Mono",
+      "file": "jetbrains-mono-variable.woff2",
+      "originalFile": "JetBrainsMono[wght].ttf",
+      "sourceUrl": "https://raw.githubusercontent.com/google/fonts/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf",
+      "licenseFile": "JETBRAINS-MONO-OFL.txt",
+      "licenseUrl": "https://raw.githubusercontent.com/google/fonts/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/jetbrainsmono/OFL.txt",
+      "sourceSha256": "48715a42ec242c21e9f02692891e147d022299a52e48d5e413e1a942193ffeda",
+      "sha256": "7b7f3419196f675a973d30cb70078749120caddea86c8547ebf54a8db2ca13af",
+      "sourceBytes": 187208,
+      "bytes": 71736,
+      "style": "normal",
+      "axes": {
+        "wght": {
+          "min": 100.0,
+          "default": 400.0,
+          "max": 800.0
+        }
+      },
+      "staticWeight": null,
+      "glyphs": 1179,
+      "verified": "All glyph outlines, character coverage, metrics and variable font tables preserved"
+    },
+    {
+      "family": "Baloo 2",
+      "file": "baloo-2-variable.woff2",
+      "originalFile": "Baloo2[wght].ttf",
+      "sourceUrl": "https://raw.githubusercontent.com/google/fonts/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/baloo2/Baloo2%5Bwght%5D.ttf",
+      "licenseFile": "BALOO-2-OFL.txt",
+      "licenseUrl": "https://raw.githubusercontent.com/google/fonts/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/baloo2/OFL.txt",
+      "sourceSha256": "d47a6852548059b1db49a1319d06d499d546c3fa2237cf9eee9c43c8abb025c2",
+      "sha256": "a11bcd0a5d635f7a90ea8a192609c067cd232bd2ca9af0f1f4789512821dab13",
+      "sourceBytes": 683200,
+      "bytes": 179988,
+      "style": "normal",
+      "axes": {
+        "wght": {
+          "min": 400.0,
+          "default": 400.0,
+          "max": 800.0
+        }
+      },
+      "staticWeight": null,
+      "glyphs": 1601,
+      "verified": "All glyph outlines, character coverage, metrics and variable font tables preserved"
+    },
+    {
+      "family": "Quicksand",
+      "file": "quicksand-variable.woff2",
+      "originalFile": "Quicksand[wght].ttf",
+      "sourceUrl": "https://raw.githubusercontent.com/google/fonts/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/quicksand/Quicksand%5Bwght%5D.ttf",
+      "licenseFile": "QUICKSAND-OFL.txt",
+      "licenseUrl": "https://raw.githubusercontent.com/google/fonts/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/quicksand/OFL.txt",
+      "sourceSha256": "39c9b64223561f56aaff6062a6f04063c4fc86809ad6768722c06614d977e1cc",
+      "sha256": "ea843f5402c11a24ea4c07cf03d55d76cedd8c6bac1184795a4cfe80bc4f8ed3",
+      "sourceBytes": 124824,
+      "bytes": 52816,
+      "style": "normal",
+      "axes": {
+        "wght": {
+          "min": 300.0,
+          "default": 300.0,
+          "max": 700.0
+        }
+      },
+      "staticWeight": null,
+      "glyphs": 812,
+      "verified": "All glyph outlines, character coverage, metrics and variable font tables preserved"
+    },
+    {
+      "family": "Work Sans",
+      "file": "work-sans-variable.woff2",
+      "originalFile": "WorkSans[wght].ttf",
+      "sourceUrl": "https://raw.githubusercontent.com/google/fonts/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/worksans/WorkSans%5Bwght%5D.ttf",
+      "licenseFile": "WORK-SANS-OFL.txt",
+      "licenseUrl": "https://raw.githubusercontent.com/google/fonts/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/worksans/OFL.txt",
+      "sourceSha256": "f50f61f2ba738e239442d40bf1069adb195c224b6a5a73a581fc2f3ed62a9f63",
+      "sha256": "aa88c7e12e896eb3658e81aec3cda002030e2319c9bacfc728d47b2b2cc4f737",
+      "sourceBytes": 361072,
+      "bytes": 131296,
+      "style": "normal",
+      "axes": {
+        "wght": {
+          "min": 100.0,
+          "default": 400.0,
+          "max": 900.0
+        }
+      },
+      "staticWeight": null,
+      "glyphs": 1349,
+      "verified": "All glyph outlines, character coverage, metrics and variable font tables preserved"
+    },
+    {
+      "family": "Bebas Neue",
+      "file": "bebas-neue-regular.woff2",
+      "originalFile": "BebasNeue-Regular.ttf",
+      "sourceUrl": "https://raw.githubusercontent.com/google/fonts/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/bebasneue/BebasNeue-Regular.ttf",
+      "licenseFile": "BEBAS-NEUE-OFL.txt",
+      "licenseUrl": "https://raw.githubusercontent.com/google/fonts/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/bebasneue/OFL.txt",
+      "sourceSha256": "08e4623805102d819f58601e46e345648846075e363b2ceb23313c2d1c83ec73",
+      "sha256": "2d248b0159000eedcbf669d2e223ddbc19b888df8dff56ee9202ae7da23e7dd9",
+      "sourceBytes": 61400,
+      "bytes": 21492,
+      "style": "normal",
+      "axes": {},
+      "staticWeight": 400,
+      "glyphs": 508,
+      "verified": "All glyph outlines, character coverage, metrics and variable font tables preserved"
+    },
+    {
+      "family": "Manrope",
+      "file": "manrope-variable.woff2",
+      "originalFile": "Manrope[wght].ttf",
+      "sourceUrl": "https://raw.githubusercontent.com/google/fonts/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/manrope/Manrope%5Bwght%5D.ttf",
+      "licenseFile": "MANROPE-OFL.txt",
+      "licenseUrl": "https://raw.githubusercontent.com/google/fonts/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/manrope/OFL.txt",
+      "sourceSha256": "3ae11c49db0455a3cc33e37d380f20fdb8c7f8b41dc07625c177e3d87a9d6ae6",
+      "sha256": "30b83738add8c9edd9e3450b98036a9a8fb5668d0cbd4eb0ce5fe6761197f21f",
+      "sourceBytes": 164700,
+      "bytes": 53892,
+      "style": "normal",
+      "axes": {
+        "wght": {
+          "min": 200.0,
+          "default": 200.0,
+          "max": 800.0
+        }
+      },
+      "staticWeight": null,
+      "glyphs": 742,
+      "verified": "All glyph outlines, character coverage, metrics and variable font tables preserved"
+    },
+    {
+      "family": "Inter",
+      "file": "inter-variable.woff2",
+      "originalFile": "Inter[opsz,wght].ttf",
+      "sourceUrl": "https://raw.githubusercontent.com/google/fonts/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf",
+      "licenseFile": "INTER-OFL.txt",
+      "licenseUrl": "https://raw.githubusercontent.com/google/fonts/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/inter/OFL.txt",
+      "sourceSha256": "29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031",
+      "sha256": "b30dd38f082a2881ab101fae208a027706103f0f0cb73fccd0e73218258da5a6",
+      "sourceBytes": 876576,
+      "bytes": 236640,
+      "style": "normal",
+      "axes": {
+        "wght": {
+          "min": 100.0,
+          "default": 400.0,
+          "max": 900.0
+        }
+      },
+      "staticWeight": null,
+      "glyphs": 2933,
+      "verified": "Full character coverage, default glyph outlines and horizontal metrics are unchanged; wght range100-900 retained.",
+      "sourceAxes": {
+        "opsz": {
+          "min": 14,
+          "default": 14,
+          "max": 32
+        },
+        "wght": {
+          "min": 100,
+          "default": 400,
+          "max": 900
+        }
+      },
+      "instancedAxes": {
+        "opsz": 14
+      },
+      "instanceReason": "Former next/font/google usage requested the default optical size, with wght as the only varying axis.",
+      "instancingNote": "Standard fontTools axis instancing can round variation coordinates at nondefault weights; an extra check found a one-third-font-unit outline difference for openbullet at wght100. This is below one font unit at 2048 units/em; default glyphs and metrics match exactly."
+    }
+  ]
+}
