@@ -109,6 +109,7 @@ Paths are relative to the named repository. Generated build output and local aud
 - `tests/template-catalog.browser.cjs`
 - `tests/template-catalog.test.mjs`
 - `tests/website-address-save-guards.test.mjs`
+- `tests/website-lifecycle-routes.test.mjs`
 - `tests/website-lifecycle.browser.cjs`
 - `tests/website-lifecycle.test.mjs`
 - `tests/website-templates.test.mjs`
