@@ -27,6 +27,7 @@ import { TattooWebsite } from "./TattooWebsite";
 import { CoffeeWebsite } from "./CoffeeWebsite";
 import { MedicalWebsite } from "./MedicalWebsite";
 import { CosmeticsWebsite } from "./CosmeticsWebsite";
+import { WebsiteWhatsApp } from "@/components/whatsapp/website-whatsapp";
 export type TemplateContact = {
   email?: string;
   phone?: string;
@@ -641,7 +642,7 @@ function LegacyTemplateWebsite({
   );
 }
 
-export function TemplateWebsite(
+function TemplateWebsiteDesign(
   props: Parameters<typeof LegacyTemplateWebsite>[0] & {
     pagePath?: string;
     basePath?: string;
@@ -677,4 +678,11 @@ export function TemplateWebsite(
     return <TattooWebsite {...viewProps} />;
   if (props.document.beauty?.version === 2) return <BeautyWebsite {...viewProps} />;
   return <LegacyTemplateWebsite {...viewProps} />;
+}
+
+export function TemplateWebsite(props: Parameters<typeof TemplateWebsiteDesign>[0] & { whatsappFloating?: boolean }) {
+  return <>
+    <TemplateWebsiteDesign {...props} />
+    <WebsiteWhatsApp document={props.document} pagePath={props.pagePath} floating={props.whatsappFloating !== false} />
+  </>;
 }

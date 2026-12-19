@@ -31,7 +31,9 @@ export async function POST(request: NextRequest) {
     const sql = getSql();
     const rows =
       await sql`SELECT organization_id,subdomain,custom_domain,custom_domain_verified,NULL::uuid site_id FROM business_profiles WHERE subdomain=${event.subdomain} AND website_template_id=${event.templateId} AND published=true
-      UNION ALL SELECT organization_id,subdomain,'' custom_domain,false custom_domain_verified,id site_id FROM business_websites WHERE subdomain=${event.subdomain} AND template_id=${event.templateId} AND published=true LIMIT 1`;
+        AND to_jsonb(business_profiles)->>'website_deleted_at' IS NULL AND to_jsonb(business_profiles)->>'website_purged_at' IS NULL
+      UNION ALL SELECT organization_id,subdomain,'' custom_domain,false custom_domain_verified,id site_id FROM business_websites WHERE subdomain=${event.subdomain} AND template_id=${event.templateId} AND published=true
+        AND to_jsonb(business_websites)->>'deleted_at' IS NULL AND to_jsonb(business_websites)->>'purged_at' IS NULL LIMIT 1`;
     const profile = rows[0];
     if (!profile)
       return NextResponse.json(

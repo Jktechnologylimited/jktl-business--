@@ -1,4 +1,5 @@
 import "server-only";
+import { requireProductCapability } from "@/lib/product-capabilities";
 import { after } from "next/server";
 import {
   query,
@@ -83,7 +84,7 @@ export async function publicConfig(id: string) {
   )[0];
   return {
     aiAvailable: Boolean(
-      isDeepSeekConfigured() &&
+      isDeepSeekConfigured("aiChatbot") &&
       status?.ai_enabled &&
       status.model_verified &&
       status.model,
@@ -115,6 +116,7 @@ export async function publicConfig(id: string) {
   };
 }
 export async function embedTicket(req: Request, id: string) {
+  requireProductCapability("aiChatbot");
   const bot = await publicBot(id),
     source = origin(req.headers.get("origin") || "");
   if (!source || !(await allowedOrigin(bot, source)))
@@ -135,6 +137,7 @@ export async function embedTicket(req: Request, id: string) {
   );
 }
 export async function startSession(req: Request) {
+  requireProductCapability("aiChatbot");
   sameOrigin(req);
   const input = await body(req),
     id = uuid(input.botId),
@@ -170,6 +173,7 @@ export async function startSession(req: Request) {
   );
 }
 export async function messages(req: Request) {
+  requireProductCapability("aiChatbot");
   sameOrigin(req);
   const input = await body(req),
     token = text(input.token, 64, true),
@@ -181,6 +185,7 @@ export async function messages(req: Request) {
   );
 }
 export async function sendMessage(req: Request) {
+  requireProductCapability("aiChatbot");
   sameOrigin(req);
   const input = await body(req),
     token = text(input.token, 64, true),
@@ -207,7 +212,7 @@ export async function sendMessage(req: Request) {
       };
       try {
         await turn(
-          { query, provider: chatStream, configured: isDeepSeekConfigured() },
+          { query, provider: chatStream, configured: isDeepSeekConfigured("aiChatbot") },
           {
             session: s,
             bot,
@@ -244,6 +249,7 @@ export async function sendMessage(req: Request) {
   });
 }
 export async function lead(req: Request) {
+  requireProductCapability("aiChatbot");
   sameOrigin(req);
   const input = await body(req),
     s = await session(text(input.token, 64, true)),

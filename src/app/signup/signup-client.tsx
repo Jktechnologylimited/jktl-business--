@@ -19,14 +19,14 @@ import {
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
-import { getWebsiteTemplate } from "@/lib/website-templates";
+import { getSelectableWebsiteTemplate } from "@/lib/website-templates";
 import { pendingTemplate, rememberTemplate } from "@/lib/template-selection";
 import { useBusinessStore } from "@/lib/store";
 import styles from "./signup.module.css";
 function SignupForm({ searchParams }: { searchParams: AuthQuery }) {
   const router = useRouter();
   const params = useMemo(() => authSearchParams(searchParams), [searchParams]);
-  const selected = getWebsiteTemplate(params.get("template"));
+  const selected = getSelectableWebsiteTemplate(params.get("template"));
   useEffect(() => {
     if (selected) rememberTemplate(selected.id);
   }, [selected]);

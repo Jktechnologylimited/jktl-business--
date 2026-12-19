@@ -6,13 +6,14 @@ import ts from "typescript";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import * as catalog from "../src/lib/website-templates.ts";
+import { assertPublicTemplateParity } from "./fixtures/template-parity.mjs";
 const require = createRequire(import.meta.url);
 const css = {
   __esModule: true,
   default: new Proxy({}, { get: (_, key) => String(key) }),
 };
 function load(file, deps) {
-  const module = { exports: {} };
+  const fixtureModule = { exports: {} };
   const code = ts.transpileModule(
     readFileSync(new URL(file, import.meta.url), "utf8"),
     {
@@ -26,10 +27,10 @@ function load(file, deps) {
   ).outputText;
   new Function("require", "module", "exports", code)(
     (name) => (name in deps ? deps[name] : require(name)),
-    module,
-    module.exports,
+    fixtureModule,
+    fixtureModule.exports,
   );
-  return module.exports;
+  return fixtureModule.exports;
 }
 const common = {
   react: require("react"),
@@ -240,16 +241,13 @@ test("genuine reviews, live service requests and business modules reuse the exis
     assert.match(preview, /no request will be submitted/);
   }
 });
-test("Main and Business share the catalogue, renderers and every bundled template photo", (t) => {
+test("Main and Business share the catalogue, visual styles and every bundled template photo", async (t) => {
   const main = new URL("../../jktl-main/", import.meta.url);
   if (!existsSync(main)) return t.skip("Paired checkout unavailable");
+  await assertPublicTemplateParity(catalog);
   for (const [a, b] of [
-    ["src/lib/website-templates.ts", "lib/website-templates.ts"],
     ...[
-      "TattooWebsite.tsx",
       "TattooWebsite.module.css",
-      "TemplateWebsite.tsx",
-      "BeautyWebsite.tsx",
     ].map((name) => [
       "src/components/templates/" + name,
       "components/templates/" + name,

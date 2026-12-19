@@ -5,6 +5,7 @@ import { useResponsivePreview } from "./useResponsivePreview";
 import { ArrowUpRight, Monitor, Smartphone } from "lucide-react";
 import {
   getWebsiteTemplate,
+  isSelectableWebsiteTemplate,
   templateLoginPath,
   templateEditorPath,
 } from "@/lib/website-templates";
@@ -56,7 +57,7 @@ export function TemplatePreview({
             <Smartphone size={20} />
           </button>
         </div>
-        <a
+        {isSelectableWebsiteTemplate(template) && <a
           className={styles.edit}
           href={
             insideBusiness
@@ -65,7 +66,7 @@ export function TemplatePreview({
           }
         >
           Select Template <ArrowUpRight size={16} className="inline-block align-middle" aria-hidden="true" />
-        </a>
+        </a>}
       </header>
       <div className={styles.stage} data-device={device}>
         <iframe

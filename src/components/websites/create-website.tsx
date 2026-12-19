@@ -4,7 +4,7 @@ import { ArrowUpRight } from "lucide-react";
 import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { websiteTemplates, getWebsiteTemplate } from "@/lib/website-templates";
+import { selectableWebsiteTemplates, getWebsiteTemplate, getSelectableWebsiteTemplate, defaultWebsiteTemplateId } from "@/lib/website-templates";
 import { createBusinessWebsiteAction } from "@/lib/actions/multiple-website-actions";
 import { addressSuggestions } from "@/lib/websites/model";
 import { AddressPicker } from "./address-picker";
@@ -18,7 +18,7 @@ export function CreateWebsite({
   const router = useRouter(),
     [name, setName] = useState(businessName),
     [slug, setSlug] = useState(addressSuggestions(businessName)[0] || ""),
-    [template, setTemplate] = useState(selected),
+    [template, setTemplate] = useState(getSelectableWebsiteTemplate(selected)?.id || defaultWebsiteTemplateId),
     [addressEdited, setAddressEdited] = useState(false),
     [availableSlug, setAvailableSlug] = useState<string | null>(null),
     [checkVersion, setCheckVersion] = useState(0),
@@ -80,13 +80,9 @@ export function CreateWebsite({
             onChange={(e) => setTemplate(e.target.value)}
             className="mt-2 min-w-0 max-w-full w-full rounded-xl border border-border bg-paper p-3"
           >
-            {websiteTemplates.map((t) => (
+            {selectableWebsiteTemplates.map((t) => (
               <option key={t.id} value={t.id}>
-                {t.id === "blank-website"
-                  ? "Custom design · blank website"
-                  : t.id === "blank-landing"
-                    ? "Custom design · blank landing page"
-                    : t.name + " · " + t.category}
+                {t.name + " · " + t.category}
               </option>
             ))}
           </select>

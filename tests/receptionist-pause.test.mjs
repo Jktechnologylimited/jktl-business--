@@ -26,6 +26,8 @@ function load(file) {
           ? {}
           : name === "next/server"
             ? { NextResponse: Response }
+            : name === "@/lib/product-capabilities"
+              ? { productCapabilities: () => ({ aiChatbot: false, aiAssistant: false }) }
             : name.startsWith(".") || name.startsWith("@/")
               ? {}
               : require(name),
@@ -73,7 +75,7 @@ test("receptionist pause blocks calls, chat sessions, AI bookings and collection
         }),
       )
     ).status,
-    503,
+    404,
   );
   const billing = load("src/lib/ai/auto-charge.ts");
   assert.equal((await billing.collectDueMonth("unused")).status, "not_due");

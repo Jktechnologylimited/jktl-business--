@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { getBusinessProfile } from "@/lib/db/organizations";
-import { getWebsiteTemplate } from "@/lib/website-templates";
+import { getSelectableWebsiteTemplate, defaultWebsiteTemplateId } from "@/lib/website-templates";
 import { CreateWebsite } from "@/components/websites/create-website";
 export const dynamic = "force-dynamic";
 export default async function Page({
@@ -13,7 +13,7 @@ export default async function Page({
   const s = await getSession();
   if (!s) redirect("/login");
   const { template } = await searchParams;
-  if (template && !getWebsiteTemplate(template)) notFound();
+  if (template && !getSelectableWebsiteTemplate(template)) notFound();
   const p = await getBusinessProfile(s.organizationId);
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -27,8 +27,7 @@ export default async function Page({
         <div>
           <h1 className="text-3xl font-semibold">Create another website</h1>
           <p className="mt-3 text-sm leading-7 text-ink-muted">
-            Choose a template or start with a custom blank design, then choose
-            your own available address.
+            Choose a professional template, then choose your own available address.
           </p>
         </div>
         <Link
@@ -39,7 +38,7 @@ export default async function Page({
         </Link>
       </div>
       <CreateWebsite
-        selected={template || "blank-website"}
+        selected={template || defaultWebsiteTemplateId}
         businessName={p?.displayName || "My website"}
       />
     </div>

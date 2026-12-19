@@ -69,6 +69,8 @@ if (!url) {
       "085_client_website_logos.sql",
       "086_professional_subdomains.sql",
       "087_persistent_client_previews.sql",
+      "088_website_lifecycle.sql",
+      "090_whatsapp_connection_readiness.sql",
     ].map((name) =>
       readFile(new URL(`../migrations/${name}`, import.meta.url), "utf8"),
     ),

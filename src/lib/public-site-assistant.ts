@@ -1,3 +1,4 @@
+import { productCapabilities } from "@/lib/product-capabilities";
 import { publicOrigin } from "@/lib/chatbot/model";
 import { query } from "@/lib/chatbot/store";
 import { getConfig } from "@/lib/db/receptionist";
@@ -11,6 +12,7 @@ export async function publicSiteAssistant(
     "organizationId" | "businessType" | "displayName"
   >,
 ) {
+  if (!productCapabilities().aiChatbot) return { enabled: false, packLabel: "", greeting: "" };
   try {
     const bot = (
       await query(

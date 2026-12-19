@@ -1,4 +1,5 @@
 "use client";
+import { useProductCapabilities } from "@/components/features/product-capabilities";
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -31,6 +32,7 @@ export function PartnerShell({
   logout: () => Promise<void>;
   children: React.ReactNode;
 }) {
+  const { aiChatbot } = useProductCapabilities();
   const path = usePathname(),
     [open, setOpen] = useState(false);
   const links = (
@@ -67,7 +69,7 @@ export function PartnerShell({
           ["/partners/chatbot", "Client AI Chatbots"],
           ["/help?topic=partners", "Knowledge base"],
           ["/business/distribution", "Linked Business account"],
-        ].map(([href, label]) => (
+        ].filter(([href]) => aiChatbot || href !== "/partners/chatbot").map(([href, label]) => (
           <Link
             key={href}
             href={href}

@@ -6,6 +6,7 @@ import ts from "typescript";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import * as catalogue from "../src/lib/website-templates.ts";
+import whatsappRenderer from "./fixtures/whatsapp-renderer.mjs";
 const require = createRequire(import.meta.url);
 const css = {
   __esModule: true,
@@ -26,6 +27,7 @@ function load(file, deps) {
     }).outputText,
   )((n) => {
     if (n in deps) return deps[n];
+    if (n === "@/components/whatsapp/website-whatsapp") return whatsappRenderer;
     if (n === "lucide-react") return require("lucide-react");
     if (n.startsWith("node:")) return require(n);
     throw Error("Unexpected " + n);

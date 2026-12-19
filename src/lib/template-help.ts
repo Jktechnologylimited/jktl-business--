@@ -266,12 +266,9 @@ export function templateHelpReply(
     );
   if (/\b(blank|empty|scratch)\b/.test(q))
     return result(
-      "Choose Blank templates in the Type filter, then select a blank website or blank landing page. A blank design intentionally starts empty. Add your content and check desktop/mobile before publishing.",
+      "Start with a prepared website or landing-page template and replace its sample content with your business details. Blank templates are no longer offered for new websites. Existing websites created from a blank design can still be edited in Your websites.",
       "blank",
-      items
-        .filter((t) => t.kind === "blank")
-        .map((t) => templateHelpLinks(t)[0])
-        .concat(galleryLink),
+      [galleryLink],
     );
   if (/\b(publish\w*|save\w*|live|online|subdomain|address)\b/.test(q))
     return result(

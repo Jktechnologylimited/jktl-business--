@@ -1,10 +1,11 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { loadWebsite } from "@/lib/websites/service";
 import type { WebsiteDocument } from "@/lib/website-templates";
 import { notFound } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { getBusinessProfile } from "@/lib/db/organizations";
-import { getWebsiteTemplate } from "@/lib/website-templates";
+import { getWebsiteTemplate, getSelectableWebsiteTemplate, defaultWebsiteTemplateId } from "@/lib/website-templates";
 import { TemplateEditor } from "@/components/templates/TemplateEditor";
 export const dynamic = "force-dynamic";
 export default async function TemplateEditorPage({
@@ -37,10 +38,22 @@ export default async function TemplateEditorPage({
       websiteRevision: Number(site.revision),
     };
   }
+  if (profile?.websiteDeletedAt || profile?.websitePurgedAt) {
+    // The business profile still powers invoicing/billing. Only the removed
+    // primary site's editor is unavailable; other sites keep their own state.
+    if (!params.site) return (
+      <section className="rounded-xl border border-border bg-paper p-6">
+        <h1 className="text-2xl font-semibold">This website is unavailable</h1>
+        <p className="mt-3 text-sm text-ink-muted">Manage recovery in Recently Deleted. Your business account, invoices and subscriptions are still available.</p>
+        <Link href="/business/website/deleted" className="mt-4 inline-flex min-h-11 items-center text-blue-600 underline">View Recently Deleted</Link>
+      </section>
+    );
+  }
+  if (params.template && !getSelectableWebsiteTemplate(params.template) && profile?.websiteTemplateId !== params.template) notFound();
   const selected =
     getWebsiteTemplate(params.template)?.id ||
     profile?.websiteTemplateId ||
-    "law-firm";
+    defaultWebsiteTemplateId;
   return (
     <TemplateEditor
       key={`${profile?.id || "demo"}-${selected}`}

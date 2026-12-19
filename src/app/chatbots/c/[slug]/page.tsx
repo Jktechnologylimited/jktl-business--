@@ -1,3 +1,4 @@
+import { productCapabilities } from "@/lib/product-capabilities";
 import { PublicChat } from "@/components/chatbot/PublicChat";
 import { publicConfig } from "@/lib/chatbot/public";
 import { query, ticket } from "@/lib/chatbot/store";
@@ -13,6 +14,7 @@ export default async function Page({
 }: {
   params: Promise<{ slug: string }>;
 }) {
+  if (!productCapabilities().aiChatbot) notFound();
   const row = (
     await query(
       "SELECT id FROM chatbots WHERE slug=$1 AND deleted_at IS NULL",

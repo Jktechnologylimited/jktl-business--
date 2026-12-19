@@ -45,7 +45,7 @@ export default function WebsitePage() {
   return (
     <div className="space-y-7">
       <SiteList mode={mode} onPrimaryAddressChange={(subdomain) => setProfile({ ...profile, subdomain, websiteRevision: (profile.websiteRevision || 0) + 1 })} />
-      {template && (
+      {template && !profile.websiteDeletedAt && !profile.websitePurgedAt && (
         <section className="rounded-xl border border-border bg-surface p-5">
           <h2 className="font-semibold">
             {template
@@ -60,20 +60,20 @@ export default function WebsitePage() {
           <div className="mt-4 flex flex-wrap gap-4 text-sm text-primary">
             <Link
               className="underline"
-              href={`/business/website/template?template=${template?.id || "blank-website"}`}
+              href={`/business/website/template?template=${template.id}`}
             >
-              {template ? "Edit selected template" : "Start a blank website"} →
+              Edit selected template →
             </Link>
             <Link
               className="underline"
-              href="/business/website/new?template=blank-landing"
+              href="/business/templates"
             >
-              <T>Start a blank landing page →</T>
+              <T>Browse professional templates →</T>
             </Link>
           </div>
         </section>
       )}
-      <details className="rounded-xl border border-border bg-surface p-5">
+      {!profile.websiteDeletedAt && !profile.websitePurgedAt && <details className="rounded-xl border border-border bg-surface p-5">
         <summary className="cursor-pointer font-semibold">
           <T>Business logo & custom domain</T>
         </summary>
@@ -105,7 +105,7 @@ export default function WebsitePage() {
             mode={mode}
           />
         </div>
-      </details>
+      </details>}
     </div>
   );
 }

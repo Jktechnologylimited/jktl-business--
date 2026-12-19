@@ -14,7 +14,7 @@ import {
   previewStatus,
   validToken,
 } from "./model";
-import { templateDraft, personalizeWebsiteDocument } from "@/lib/website-templates";
+import { templateDraft, personalizeWebsiteDocument, getSelectableWebsiteTemplate } from "@/lib/website-templates";
 
 const activeOwner = (parameter: string) =>
   `EXISTS(SELECT 1 FROM admin_users a WHERE a.id=${parameter} AND a.role='owner' AND a.disabled_at IS NULL AND a.staff_revoked_at IS NULL)`;
@@ -66,6 +66,7 @@ export async function ownerDraft(q: Query, actor: string, id: string) {
   return rows[0] as unknown as DraftDetail;
 }
 export async function createDraft(q: Query, actor: string, source: DraftInput, prepared?: { id: string; document: unknown }) {
+  if (!getSelectableWebsiteTemplate(source?.templateId)) throw Error("Choose a professional JKTL template.");
   const input = draftInput(source),
     doc = draftDocument(prepared ? personalizeWebsiteDocument(draftDocument(prepared.document), draftIdentity(input)) : templateDraft(input.templateId, input.businessName, draftIdentity(input)));
   const rows = await q(
@@ -104,7 +105,7 @@ export async function saveDraft(
   if (!Number.isSafeInteger(revision) || revision < 0)
     throw Error("Check the draft version.");
   const rows = await q(
-    `WITH changed AS(UPDATE client_website_drafts SET business_name=$4,owner_name=$5,owner_email=$6,phone=$7,business_type=$8,preferred_subdomain=$9,template_id=$10,document=$11::jsonb,revision=revision+1,updated_at=now() WHERE id=$1 AND created_by=$2 AND revision=$3 AND state='DRAFT' AND ${activeOwner("$2")} RETURNING id,revision), logged AS(INSERT INTO distribution_audit(actor_id,event,detail) SELECT $2,'CLIENT_WEBSITE_DRAFT_SAVED',jsonb_build_object('draft',id,'revision',revision) FROM changed) SELECT revision FROM changed`,
+    `WITH changed AS(UPDATE client_website_drafts SET business_name=$4,owner_name=$5,owner_email=$6,phone=$7,business_type=$8,preferred_subdomain=$9,template_id=$10,document=$11::jsonb,revision=revision+1,updated_at=now() WHERE id=$1 AND created_by=$2 AND revision=$3 AND state='DRAFT' AND ${activeOwner("$2")}${getSelectableWebsiteTemplate(input.templateId) ? "" : " AND template_id=$10"} RETURNING id,revision), logged AS(INSERT INTO distribution_audit(actor_id,event,detail) SELECT $2,'CLIENT_WEBSITE_DRAFT_SAVED',jsonb_build_object('draft',id,'revision',revision) FROM changed) SELECT revision FROM changed`,
     [
       draftId(id),
       actor,

@@ -54,6 +54,10 @@ export interface Organization {
 }
 
 export interface BusinessProfile {
+  /** Website lifecycle only; deleting a site never deletes this business account. */
+  websiteDeletedAt?: string | null;
+  websiteScheduledPurgeAt?: string | null;
+  websitePurgedAt?: string | null;
   websiteTemplateId?: string;
   websiteRevision?: number;
   websiteHideBranding?:boolean;

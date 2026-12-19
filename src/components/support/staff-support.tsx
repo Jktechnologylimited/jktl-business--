@@ -3,7 +3,7 @@ import { startVisiblePolling } from "@/lib/browser/visible-polling";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState, useRef } from "react";
 import * as actions from "@/lib/actions/support-actions";
-import { websiteTemplates } from "@/lib/website-templates";
+import { selectableWebsiteTemplates } from "@/lib/website-templates";
 import { subscribeToPush, isPushSupported } from "@/lib/push-client";
 import { AddToHomeScreenGuide } from "@/components/help/add-to-home-screen-guide";
 import { WebsiteDraftPreview } from "./website-draft-preview";
@@ -450,7 +450,7 @@ export function StaffSupport() {
                         <option value="">
                           Choose a template only if none is already selected
                         </option>
-                        {websiteTemplates.map((t) => (
+                        {selectableWebsiteTemplates.map((t) => (
                           <option key={t.id} value={t.id}>
                             {t.name}
                           </option>

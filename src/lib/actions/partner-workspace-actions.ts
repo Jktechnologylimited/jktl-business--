@@ -4,6 +4,7 @@ import { query } from "@/lib/custom/service";
 import { approvedPartner, workspace, product } from "@/lib/partners/access";
 import {
   getWebsiteTemplate,
+  getSelectableWebsiteTemplate,
   parseWebsiteDocument,
 } from "@/lib/website-templates";
 import { saveTemplateDocument } from "@/lib/website-template-store";
@@ -79,6 +80,7 @@ export async function savePartnerWebsiteAction(input: {
       throw Error("Invalid website selection");
     const document = parseWebsiteDocument(input.document);
     if (!w.organization_id) {
+      if (!getSelectableWebsiteTemplate(input.templateId) && w.template_id !== input.templateId) throw Error("Invalid website selection");
       if (input.publish) throw Error("Client must accept before publishing");
       const saved = await query(
         "UPDATE partner_workspaces SET template_id=$3,document=$4::jsonb,revision=revision+1 WHERE id=$1 AND partner_id=$2 AND revision=$5 AND organization_id IS NULL RETURNING revision",

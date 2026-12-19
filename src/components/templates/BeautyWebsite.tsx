@@ -99,12 +99,6 @@ export function BeautyWebsite({
   const address =
     b.contact.address ||
     [contact.address, contact.city, contact.state].filter(Boolean).join(", ");
-  const whatsappDigits = (b.contact.whatsapp || phone).replace(/[^\d]/g, "");
-  const whatsapp = /^0\d{10}$/.test(whatsappDigits)
-    ? "234" + whatsappDigits.slice(1)
-    : /^\d{10}$/.test(whatsappDigits)
-      ? "234" + whatsappDigits
-      : whatsappDigits;
   const map =
     b.contact.mapUrl ||
     (address
@@ -1245,16 +1239,6 @@ export function BeautyWebsite({
                       onClick={() => onInteraction?.("contact")}
                     >
                       {email}
-                    </a>
-                  )}
-                  {whatsapp && (
-                    <a
-                      href={`https://wa.me/${whatsapp}`}
-                      onClick={() => onInteraction?.("contact")}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Chat on WhatsApp
                     </a>
                   )}
                   {map && (

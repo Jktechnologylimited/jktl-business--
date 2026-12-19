@@ -12,7 +12,7 @@ export const WEBSITE_PLANS = [
     yearlyKobo: 0,
     description: "Start your online presence",
     features: [
-      "200 designs + two blank canvases",
+      "Professionally designed templates",
       "One published website or landing page",
       "Free JKTL subdomain",
       "Managed hosting and SSL",

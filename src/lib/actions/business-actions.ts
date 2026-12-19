@@ -51,6 +51,8 @@ export async function updateWebsiteSettingsAction(input: WebsiteSettingsInput): 
     const { organizationId } = await websiteAccount(true);
     const previous = await getBusinessProfile(organizationId);
     if (!previous) return { ok: false, error: "Business profile not found." };
+    if (previous.websiteDeletedAt || previous.websitePurgedAt)
+      return { ok: false, error: "Restore this website in Recently Deleted before editing its settings." };
     if (typeof input.subdomain !== "string" || input.subdomain.trim().toLowerCase() !== previous.subdomain)
       return { ok: false, error: "Use Change address in My websites to confirm a new address safely." };
     if (input.published && !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(previous.subdomain))

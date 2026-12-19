@@ -95,7 +95,7 @@ export function BeautyFields({
       )}
       {manageIdentity && <WebsiteContactFields value={value} onChange={onChange} />}
       <h4 className="font-semibold">Other contact options</h4>
-      {(["whatsapp", "mapUrl"] as const).map(key => text(key === "whatsapp" ? "WhatsApp number" : "Map destination (HTTPS)", b.contact[key], v => update({ contact: { ...b.contact, [key]: v } }), key === "mapUrl" ? 2000 : 40))}
+      {text("Map destination (HTTPS)", b.contact.mapUrl, v => update({ contact: { ...b.contact, mapUrl: v } }), 2000)}
       <h4 className="font-semibold">Opening hours</h4>
       {b.hours.map((h, i) => (
         <fieldset key={i} className="space-y-3 border-t border-border pt-3">

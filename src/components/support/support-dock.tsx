@@ -1,4 +1,6 @@
 "use client";
+import { useProductCapabilities } from "@/components/features/product-capabilities";
+
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { OPEN_SUPPORT_ASSISTANT } from "./support-navigation";
@@ -9,6 +11,7 @@ import {
 } from "@/lib/actions/review-actions";
 type Assistant = typeof import("./ask-ai-chat").default;
 export function SupportDock() {
+  const { aiAssistant } = useProductCapabilities();
   const mode = useBusinessStore((s) => s.mode);
   const [invite, setInvite] = useState(false);
   const [open, setOpen] = useState(false);
@@ -31,7 +34,7 @@ export function SupportDock() {
     return () => window.removeEventListener("keydown", escape);
   }, [open, close]);
   const loadChat = useCallback(async () => {
-    if (Chat || loadingRef.current) return;
+    if (!aiAssistant || Chat || loadingRef.current) return;
     loadingRef.current = true;
     setLoading(true); setLoadError(false);
     try {
@@ -43,8 +46,9 @@ export function SupportDock() {
       loadingRef.current = false;
       if (activeRef.current) setLoading(false);
     }
-  }, [Chat]);
+  }, [Chat, aiAssistant]);
   useEffect(() => {
+    if (!aiAssistant) return;
     const show = (event: Event) => {
       const origin = (event as CustomEvent<{ returnFocus?: HTMLElement }>).detail?.returnFocus;
       returnFocus.current = origin instanceof HTMLElement ? origin : trigger.current;
@@ -53,7 +57,7 @@ export function SupportDock() {
     };
     window.addEventListener(OPEN_SUPPORT_ASSISTANT, show);
     return () => window.removeEventListener(OPEN_SUPPORT_ASSISTANT, show);
-  }, [loadChat]);
+  }, [loadChat, aiAssistant]);
   useEffect(() => {
     if (mode !== "live") return;
     let active = true;
@@ -99,10 +103,10 @@ export function SupportDock() {
           </div>
         </div>
       )}
-      {Chat && <Chat open={open} mode={mode} onClose={close} />}
-      {open && loading && <p role="status" className="rounded-xl border border-border bg-paper p-4 text-sm">Opening JKTL AI…</p>}
-      {open && loadError && <div role="alert" className="w-80 max-w-full rounded-xl border border-border bg-paper p-4 text-sm text-ink"><p>JKTL AI couldn’t load. Check your connection or use the existing help options.</p><div className="mt-3 flex flex-wrap gap-3 text-xs"><button type="button" onClick={()=>void loadChat()} className="text-blue-600 underline">Retry loading chat</button><Link href="/help" className="text-blue-600 underline">Knowledge base</Link><Link href="/business/help" className="text-blue-600 underline">Help &amp; support</Link><a href="https://wa.me/2347036580994" target="_blank" rel="noopener noreferrer" className="text-blue-600 underline">WhatsApp</a></div></div>}
-      <button ref={trigger} type="button" aria-expanded={open} aria-haspopup="dialog" onClick={() => { if (open) close(); else { returnFocus.current = trigger.current; setOpen(true); void loadChat(); } }} className="inline-flex min-h-11 items-center justify-center rounded-full border border-border-strong bg-[#060e2a] px-5 py-3 text-sm font-semibold text-white shadow-lg">Ask AI</button>
+      {aiAssistant && Chat && <Chat open={open} mode={mode} onClose={close} />}
+      {aiAssistant && open && loading && <p role="status" className="rounded-xl border border-border bg-paper p-4 text-sm">Opening JKTL AI…</p>}
+      {aiAssistant && open && loadError && <div role="alert" className="w-80 max-w-full rounded-xl border border-border bg-paper p-4 text-sm text-ink"><p>JKTL AI couldn’t load. Check your connection or use the existing help options.</p><div className="mt-3 flex flex-wrap gap-3 text-xs"><button type="button" onClick={()=>void loadChat()} className="text-blue-600 underline">Retry loading chat</button><Link href="/help" className="text-blue-600 underline">Knowledge base</Link><Link href="/business/help" className="text-blue-600 underline">Help &amp; support</Link><a href="https://wa.me/2347036580994" target="_blank" rel="noopener noreferrer" className="text-blue-600 underline">WhatsApp</a></div></div>}
+      {aiAssistant ? <button ref={trigger} type="button" aria-expanded={open} aria-haspopup="dialog" onClick={() => { if (open) close(); else { returnFocus.current = trigger.current; setOpen(true); void loadChat(); } }} className="inline-flex min-h-11 items-center justify-center rounded-full border border-border-strong bg-[#060e2a] px-5 py-3 text-sm font-semibold text-white shadow-lg">Ask AI</button> : <Link href="/business/help" className="inline-flex min-h-11 items-center justify-center rounded-full border border-border-strong bg-[#060e2a] px-5 py-3 text-sm font-semibold text-white shadow-lg">Help &amp; support</Link>}
     </aside>
   );
 }

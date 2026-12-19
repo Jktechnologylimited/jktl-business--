@@ -1,4 +1,5 @@
 import "server-only";
+import { requireProductCapability } from "@/lib/product-capabilities";
 import { createHash, randomBytes } from "node:crypto";
 import { getSql } from "@/lib/db/client";
 import { getSession } from "@/lib/session";
@@ -55,6 +56,7 @@ export async function limits(org: string) {
   )[0] as ChatbotEntitlement;
 }
 export async function publicBot(id: string) {
+  requireProductCapability("aiChatbot");
   const bot = (
     await query(
       `SELECT b.* FROM chatbots b CROSS JOIN chatbot_settings c WHERE b.id=$1 AND b.enabled AND NOT b.suspended AND b.deleted_at IS NULL AND chatbot_eligible(b.id) AND c.id AND c.product_enabled`,

@@ -1,4 +1,6 @@
 "use client";
+import { useProductCapabilities } from "@/components/features/product-capabilities";
+
 import Link from "next/link";
 import { startVisiblePolling } from "@/lib/browser/visible-polling";
 import { useCallback, useEffect, useState, useRef } from "react";
@@ -14,6 +16,7 @@ import { SupportStatus } from "./support-status";
 import styles from "./support-workspace.module.css";
 type Row = Record<string, unknown>;
 export function CustomerSupport() {
+  const { aiAssistant } = useProductCapabilities();
   const permissionDirty = useRef(false);
   const conversationPanel = useRef<HTMLDivElement>(null);
   const refreshVersion = useRef(0);
@@ -141,7 +144,7 @@ export function CustomerSupport() {
           one. Never send passwords, card details, OTPs or private customer
           records.
         </p></div>
-        <div className={styles.tools}><button type="button" className={styles.primary} onClick={event => openSupportAssistant(event.currentTarget)}><Sparkles size={16} aria-hidden="true" />Ask AI first</button><Link prefetch={false} href="/help"><BookOpen size={16} aria-hidden="true" />Knowledge base</Link></div>
+        <div className={styles.tools}>{aiAssistant && <button type="button" className={styles.primary} onClick={event => openSupportAssistant(event.currentTarget)}><Sparkles size={16} aria-hidden="true" />Ask AI first</button>}<Link prefetch={false} href="/help"><BookOpen size={16} aria-hidden="true" />Knowledge base</Link></div>
       </header>
       {error && (
         <p role="alert" className="rounded-xl border border-danger p-4 text-sm">

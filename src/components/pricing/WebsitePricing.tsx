@@ -1,4 +1,5 @@
 "use client";
+import { useProductCapabilities } from "@/components/features/product-capabilities";
 import { useLanguage, T } from "@/components/i18n/LanguageProvider";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
@@ -32,6 +33,7 @@ export function WebsitePricing({
   selectedPlanId?: PlanId;
   onSelectPlan?: (planId: PlanId, interval: WebsiteBillingInterval) => void;
 }) {
+  const { aiChatbot } = useProductCapabilities();
   const { t } = useLanguage();
   const [interval, setInterval] = useState<WebsiteBillingInterval>("yearly");
   const [compare, setCompare] = useState(false);
@@ -91,7 +93,7 @@ export function WebsitePricing({
           </span>
           <span>
             <LayoutTemplate size={18} />
-            <T>200 designs + blank canvases</T>
+            <T>Professionally designed templates</T>
           </span>
         </div>
         <div
@@ -190,7 +192,7 @@ export function WebsitePricing({
                   </label>
                 )}
                 <ul>
-                  {plan.features.map((feature) => (
+                  {plan.features.filter(feature => aiChatbot || !/\bAI\b|chatbot/i.test(feature)).map((feature) => (
                     <li key={feature}>
                       <Check size={16} />
                       <span>
@@ -263,11 +265,11 @@ export function WebsitePricing({
                 {[
                   [
                     "Templates",
-                    "200 + blanks",
-                    "200 + blanks",
-                    "200 + blanks",
-                    "200 + blanks",
-                    "200 + blanks",
+                    "Prepared designs",
+                    "Prepared designs",
+                    "Prepared designs",
+                    "Prepared designs",
+                    "Prepared designs",
                   ],
                   ["Published websites", "1", "1", "1", "1", "1"],
                   ["Collaborators", "1", "2", "5", "10", "25"],
@@ -295,7 +297,7 @@ export function WebsitePricing({
                     "Limited chatbot",
                     "Higher limits",
                   ],
-                ].map((row) => (
+                ].filter(row => aiChatbot || !/AI products|chatbot/i.test(row[0])).map((row) => (
                   <tr key={row[0]}>
                     {row.map((cell, i) =>
                       i === 0 ? (
@@ -334,7 +336,7 @@ export function WebsitePricing({
             </h3>
             <p>
               <T>
-                Explore 200 industry designs and two blank canvases. Preview on
+                Explore professional industry designs. Preview on
                 desktop or mobile before you choose.
               </T>
             </p>
@@ -380,7 +382,7 @@ export function WebsitePricing({
         {[
           [
             "Can I start for free?",
-            "Yes. Choose a template or blank canvas, create an account and publish one website on a free JKTL subdomain. No credit card is required.",
+            "Yes. Choose a professional template, create an account and publish one website on a free JKTL subdomain. No credit card is required.",
           ],
           [
             "Can I pay monthly?",
@@ -402,7 +404,7 @@ export function WebsitePricing({
             "Is AI usage unlimited?",
             "No. Your AI product quote confirms the included allowance, usage charges and spending controls before activation.",
           ],
-        ].map(([q, a]) => (
+        ].filter(([question]) => aiChatbot || !/\bAI\b/i.test(question)).map(([q, a]) => (
           <details key={q}>
             <summary>{q}</summary>
             <p>{a}</p>

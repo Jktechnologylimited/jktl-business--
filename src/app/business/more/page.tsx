@@ -1,4 +1,6 @@
 "use client";
+import { useProductCapabilities } from "@/components/features/product-capabilities";
+
 import { Gamepad2 } from "lucide-react";
 
 import { FeatureBadge } from "@/components/features/FeatureBadge";
@@ -9,6 +11,7 @@ import { useCurrentIndustry } from "@/lib/store";
 
 export default function MorePage() {
   const industry = useCurrentIndustry();
+  const { aiChatbot } = useProductCapabilities();
 
   // Group by `group`, preserving the order groups first appear in — the
   // industry config already lists items in group order (see industry.ts),
@@ -25,7 +28,7 @@ export default function MorePage() {
       <h1 className="font-display text-2xl font-bold tracking-tight text-ink">
         <T>More</T>
       </h1>
-      <Link href="/business/chatbot" className="rounded-2xl border border-border bg-surface p-5"><strong>JKTL AI Chatbot <FeatureBadge slug="ai-chatbot"/></strong><p className="mt-1 text-sm text-ink-muted">Answers, enquiries and human handoff for your website. Free to start.</p></Link>
+      {aiChatbot && <Link href="/business/chatbot" className="rounded-2xl border border-border bg-surface p-5"><strong>JKTL AI Chatbot <FeatureBadge slug="ai-chatbot"/></strong><p className="mt-1 text-sm text-ink-muted">Answers, enquiries and human handoff for your website. Free to start.</p></Link>}
       <Link
         href="/business/email"
         className="rounded-2xl border border-border bg-surface p-5"

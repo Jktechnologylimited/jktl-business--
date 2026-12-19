@@ -10,6 +10,7 @@ import {
 } from "./model";
 import {
   getWebsiteTemplate,
+  getSelectableWebsiteTemplate,
   templateDraft,
   parseWebsiteDocument,
 } from "@/lib/website-templates";
@@ -38,7 +39,7 @@ export async function websiteList() {
   const primary = await getBusinessProfile(s.organizationId);
   const [sites, custom] = await Promise.all([
     query(
-      "SELECT id,name,subdomain,published,template_id,revision FROM business_websites WHERE organization_id=$1 ORDER BY created_at DESC,id",
+      "SELECT id,name,subdomain,published,template_id,revision FROM business_websites WHERE organization_id=$1 AND to_jsonb(business_websites)->>'deleted_at' IS NULL AND to_jsonb(business_websites)->>'purged_at' IS NULL ORDER BY created_at DESC,id",
       [s.organizationId],
     ),
     query(
@@ -47,7 +48,7 @@ export async function websiteList() {
     ),
   ]);
   const cards: WebsiteCard[] = [];
-  if (primary && (primary.websiteTemplateId || primary.published))
+  if (primary && !primary.websiteDeletedAt && !primary.websitePurgedAt && (primary.websiteTemplateId || primary.published))
     cards.push({
       id: "primary",
       kind: "primary",
@@ -87,7 +88,7 @@ export async function websiteList() {
       editUrl: `/business/custom/${r.id}/portal`,
       revision: 0,
     });
-  return { sites: cards, canManage: s.canManage, canRename: s.canRename };
+  return { sites: cards, canManage: s.canManage, canRename: s.canRename, canManageLifecycle: s.canRename };
 }
 export async function addressCheck(slug: string, exclude?: string, context: SubdomainContext & { name?: string } = {}) {
   const s = await websiteAccount();
@@ -161,7 +162,7 @@ export async function createWebsite(input: {
     !input.name.trim() ||
     input.name.length > 160 ||
     typeof input.subdomain !== "string" ||
-    !getWebsiteTemplate(input.templateId)
+    !getSelectableWebsiteTemplate(input.templateId)
   )
     throw Error("Choose a website name, available address and template.");
   const slug = input.subdomain.trim().toLowerCase(),
@@ -184,7 +185,7 @@ export async function loadWebsite(id: string) {
   return (
     (
       await query(
-        "SELECT * FROM business_websites WHERE id=$1 AND organization_id=$2",
+        "SELECT * FROM business_websites WHERE id=$1 AND organization_id=$2 AND to_jsonb(business_websites)->>'deleted_at' IS NULL AND to_jsonb(business_websites)->>'purged_at' IS NULL",
         [id, s.organizationId],
       )
     )[0] || null
@@ -207,7 +208,8 @@ export async function saveWebsite(input: {
     throw Error("Check the website version and template.");
   const doc = parseWebsiteDocument(input.document);
   const rows = await query(
-    `UPDATE business_websites SET template_id=$1,document=$2::jsonb,revision=revision+1,published=$3,updated_at=now() WHERE id=$4 AND organization_id=$5 AND revision=$6
+    `UPDATE business_websites SET template_id=$1,document=$2::jsonb,revision=revision+1,published=$3,updated_at=now() WHERE id=$4 AND organization_id=$5 AND revision=$6${getSelectableWebsiteTemplate(input.templateId) ? "" : " AND template_id=$1"}
+      AND to_jsonb(business_websites)->>'deleted_at' IS NULL AND to_jsonb(business_websites)->>'purged_at' IS NULL
       AND (NOT $3 OR (subdomain ~ '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$' AND EXISTS(
         SELECT 1 FROM website_subdomains r WHERE r.subdomain=business_websites.subdomain AND r.organization_id=business_websites.organization_id AND r.site_id=business_websites.id AND NOT r.is_alias
       ))) RETURNING *`,

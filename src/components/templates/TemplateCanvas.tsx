@@ -6,6 +6,7 @@ import { Monitor, Smartphone } from "lucide-react";
 import { createPortal } from "react-dom";
 import { TemplateWebsite, type TemplateContact } from "./TemplateWebsite";
 import { TemplatePreviewChat } from "./TemplatePreviewChat";
+import { WebsiteWhatsAppPreview } from "@/components/whatsapp/website-whatsapp";
 import type { WebsiteTemplate, WebsiteDocument } from "@/lib/website-templates";
 export function TemplateCanvas({
   template,
@@ -125,12 +126,14 @@ export function TemplateCanvas({
                   basePath={`/template-canvas/${template.id}`}
                   pagePath={pagePath}
                   onNavigate={setPagePath}
+                  whatsappFloating={false}
                 />
               </div>,
               mount,
             )}
         </iframe>
         <TemplatePreviewChat document={content} contact={contact} boundaryRef={frameRef}/>
+        <WebsiteWhatsAppPreview document={content} pagePath={pagePath} boundaryRef={frameRef}/>
       </div>
     </div>
   );

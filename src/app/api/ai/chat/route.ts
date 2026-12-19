@@ -1,3 +1,4 @@
+import { productCapabilities } from "@/lib/product-capabilities";
 import { RECEPTIONIST_PAUSED, RECEPTIONIST_PAUSE_MESSAGE } from "@/lib/ai/availability";
 import { runChatTurn } from "@/lib/ai/engine";
 import { ensureWidgetSession } from "@/lib/ai/missed-call";
@@ -60,6 +61,7 @@ function parseQuickReply(value: unknown): { kind: "book"; serviceId: string; sta
 }
 
 export async function POST(req: Request): Promise<Response> {
+  if (!productCapabilities().aiChatbot) return Response.json({ ok: false, error: "CHATBOT_DISABLED" }, { status: 404, headers: { "Cache-Control": "no-store" } });
   if (RECEPTIONIST_PAUSED) return Response.json({ok:false,error:RECEPTIONIST_PAUSE_MESSAGE},{status:503,headers:{"Retry-After":"86400"}});
   let body: ChatRequestBody;
   try {

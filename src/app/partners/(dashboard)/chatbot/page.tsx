@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { productCapabilities } from "@/lib/product-capabilities";
 import Link from "next/link";
 import { approvedPartner } from "@/lib/partners/access";
 import { query } from "@/lib/chatbot/store";
@@ -9,6 +11,7 @@ export default async function Page({
 }: {
   searchParams: Promise<{ org?: string }>;
 }) {
+  if (!productCapabilities().aiChatbot) redirect("/partners");
   const partner = await approvedPartner(),
     org = (await searchParams).org;
   if (org)

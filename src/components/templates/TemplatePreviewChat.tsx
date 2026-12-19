@@ -1,4 +1,6 @@
 "use client";
+import { useProductCapabilities } from "@/components/features/product-capabilities";
+
 import { useEffect, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { ChatWidget, type ChatPreviewContent, type ChatPreviewPlacement } from "@/components/public-site/chat-widget";
@@ -8,7 +10,7 @@ import type { TemplateContact } from "./TemplateWebsite";
 
 /** Reuse the published site's guide within the visible preview area. Only the
  * draft's public content is used; there are no AI, customer or lead API calls. */
-export function TemplatePreviewChat({ document: content, contact = {}, boundaryRef, standaloneOnly = false }: { document: WebsiteDocument; contact?: TemplateContact; boundaryRef?: RefObject<HTMLIFrameElement | null>; standaloneOnly?: boolean }) {
+function EnabledTemplatePreviewChat({ document: content, contact = {}, boundaryRef, standaloneOnly = false }: { document: WebsiteDocument; contact?: TemplateContact; boundaryRef?: RefObject<HTMLIFrameElement | null>; standaloneOnly?: boolean }) {
   const [placement, setPlacement] = useState<(ChatPreviewPlacement & {visible:boolean}) | null>(null);
   useEffect(() => {
     if (standaloneOnly && window.self !== window.top) return;
@@ -50,4 +52,8 @@ export function TemplatePreviewChat({ document: content, contact = {}, boundaryR
   // frames can be an entire page tall, so iframe-fixed buttons sit offscreen.
   // Keep this on the left so it cannot cover JKTL's separate help control.
   return createPortal(<div hidden={!placement.visible} className="jktl-light" style={{fontFamily:"var(--font-body, ui-sans-serif, system-ui, sans-serif)"}}><ChatWidget key={revision} businessName={content.brandName} services={[]} products={[]} phone={phone} email={email} address={address} city={city} state={state} themeColor={color} textColor={textOnColor(color)} onSelectService={() => {}} preview={preview} previewPlacement={{left:placement.left,bottom:placement.bottom,width:placement.width,maxHeight:placement.maxHeight}}/></div>,document.body);
+}
+
+export function TemplatePreviewChat(props: Parameters<typeof EnabledTemplatePreviewChat>[0]) {
+  return useProductCapabilities().aiChatbot ? <EnabledTemplatePreviewChat {...props} /> : null;
 }

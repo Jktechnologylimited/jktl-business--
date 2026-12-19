@@ -1,5 +1,5 @@
 import {
-  websiteTemplates,
+  selectableWebsiteTemplates,
   getWebsiteTemplate,
   templatePageKind,
   websitePagePaths,
@@ -7,7 +7,7 @@ import {
 } from "./website-templates";
 import type { TemplateHelpContext, TemplateHelpItem } from "./template-help";
 
-const info = (t: (typeof websiteTemplates)[number]): TemplateHelpItem => ({
+const info = (t: (typeof selectableWebsiteTemplates)[number]): TemplateHelpItem => ({
   id: t.id,
   name: t.name,
   category: t.category,
@@ -21,7 +21,7 @@ export function templateHelpContext(pathname: string): TemplateHelpContext {
   const id = pathname.match(/^\/templates\/([a-z0-9-]+)\/?$/)?.[1],
     current = id ? getWebsiteTemplate(id) : undefined;
   return {
-    templates: websiteTemplates.map(info),
+    templates: selectableWebsiteTemplates.map(info),
     template: current
       ? {
           ...info(current),

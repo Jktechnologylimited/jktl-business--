@@ -280,6 +280,12 @@ export async function runDailySweep(budgetMs = DEFAULT_BUDGET_MS): Promise<Daily
     return `${pruned} expired token(s) removed`;
   });
 
+  await step("deleted-website-cleanup", async () => {
+    const { purgeDeletedWebsites } = await import("@/lib/websites/lifecycle");
+    const result = await purgeDeletedWebsites(20);
+    return `${result.purged} website(s) cleaned up after the 30-day recovery period`;
+  });
+
   /* ---------------------------------------------------------------------- */
   /* 5b. The staged outreach sequence                                       */
   /* ---------------------------------------------------------------------- */

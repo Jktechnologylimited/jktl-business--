@@ -14,7 +14,7 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { Field } from "@/components/app/field";
 import { JktlWordmark } from "@/components/app/logo";
 import {
-  getWebsiteTemplate,
+  getSelectableWebsiteTemplate,
   templateEditorPath,
 } from "@/lib/website-templates";
 import { pendingTemplate, rememberTemplate } from "@/lib/template-selection";
@@ -23,7 +23,7 @@ import { useBusinessStore } from "@/lib/store";
 function LoginForm({ searchParams }: { searchParams: AuthQuery }) {
   const router = useRouter();
   const params = useMemo(() => authSearchParams(searchParams), [searchParams]);
-  const selected = getWebsiteTemplate(params.get("template"));
+  const selected = getSelectableWebsiteTemplate(params.get("template"));
   const authenticated = useBusinessStore((s) => s.authenticated);
   const hydrated = useBusinessStore((s) => s.hydrated);
   const mode = useBusinessStore((s) => s.mode);

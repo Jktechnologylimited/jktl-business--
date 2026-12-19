@@ -2,6 +2,7 @@
 import { BeautyFields } from "@/components/templates/BeautyFields";
 import { templateDraft, personalizeWebsiteDocument, type WebsiteDocument } from "@/lib/website-templates";
 import { WebsiteContactFields } from "@/components/templates/WebsiteContactFields";
+import { WebsiteWhatsAppSettingsFields } from "@/components/whatsapp/website-whatsapp-settings";
 export function WebsiteFields({
   value,
   onChange,
@@ -31,6 +32,7 @@ export function WebsiteFields({
   ];
   return (
     <div className="space-y-5">
+      <WebsiteWhatsAppSettingsFields value={value} onChange={onChange} />
       {value.beauty && <BeautyFields value={value} onChange={onChange} manageIdentity={manageIdentity} />}
       {templateId === "hair-salon" && !value.beauty && (
         <div className="space-y-3 rounded-xl border border-border p-4">

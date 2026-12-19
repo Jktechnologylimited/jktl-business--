@@ -26,6 +26,7 @@ import {
 } from "@/lib/support/model";
 import {
   getWebsiteTemplate,
+  getSelectableWebsiteTemplate,
   templateDraft,
   parseWebsiteDocument,
 } from "@/lib/website-templates";
@@ -233,7 +234,7 @@ async function assistedWebsiteActionCore(
   if (!template) throw Error("Choose a supported template.");
   const document = parseWebsiteDocument(input.document);
   const changed = await query(
-    `WITH target AS(SELECT c.id,c.organization_id,p.website_document,p.website_template_id,p.website_revision,p.published FROM support_cases c JOIN business_profiles p ON p.organization_id=c.organization_id JOIN organization_members m ON m.organization_id=c.organization_id AND m.user_id=c.requester_id AND m.role='owner' AND m.active=true WHERE c.id=$1 AND c.assigned_to=$2 AND c.status='HUMAN' AND c.sensitive=false AND c.consent_until>now() AND 'website_draft'=ANY(c.consent_scopes) AND(NOT $6 OR 'website_publish'=ANY(c.consent_scopes)) AND p.website_revision=$5 AND(p.website_template_id='' OR p.website_template_id=$3) AND(NOT $6 OR p.published=false) AND p.published=false FOR UPDATE OF c,p),updated AS(UPDATE business_profiles p SET website_template_id=$3,website_document=$4::jsonb,website_revision=p.website_revision+1,theme_color=$7,published=$6 FROM target t WHERE p.organization_id=t.organization_id RETURNING p.organization_id,p.website_revision),logged AS(INSERT INTO support_audit(case_id,organization_id,actor_id,event,detail) SELECT t.id,t.organization_id,$2,CASE WHEN $6 THEN 'FIRST_WEBSITE_PUBLISHED' ELSE 'WEBSITE_DRAFT_SAVED' END,jsonb_build_object('before',t.website_document,'after',$4::jsonb,'template',$3,'revision',u.website_revision) FROM target t JOIN updated u ON u.organization_id=t.organization_id RETURNING id) SELECT id FROM logged`,
+    `WITH target AS(SELECT c.id,c.organization_id,p.website_document,p.website_template_id,p.website_revision,p.published FROM support_cases c JOIN business_profiles p ON p.organization_id=c.organization_id JOIN organization_members m ON m.organization_id=c.organization_id AND m.user_id=c.requester_id AND m.role='owner' AND m.active=true WHERE c.id=$1 AND c.assigned_to=$2 AND c.status='HUMAN' AND c.sensitive=false AND c.consent_until>now() AND 'website_draft'=ANY(c.consent_scopes) AND(NOT $6 OR 'website_publish'=ANY(c.consent_scopes)) AND p.website_revision=$5 AND(p.website_template_id=$3${getSelectableWebsiteTemplate(input.templateId) ? " OR p.website_template_id=''" : ""}) AND(NOT $6 OR p.published=false) AND p.published=false AND to_jsonb(p)->>'website_deleted_at' IS NULL AND to_jsonb(p)->>'website_purged_at' IS NULL FOR UPDATE OF c,p),updated AS(UPDATE business_profiles p SET website_template_id=$3,website_document=$4::jsonb,website_revision=p.website_revision+1,theme_color=$7,published=$6 FROM target t WHERE p.organization_id=t.organization_id RETURNING p.organization_id,p.website_revision),logged AS(INSERT INTO support_audit(case_id,organization_id,actor_id,event,detail) SELECT t.id,t.organization_id,$2,CASE WHEN $6 THEN 'FIRST_WEBSITE_PUBLISHED' ELSE 'WEBSITE_DRAFT_SAVED' END,jsonb_build_object('before',t.website_document,'after',$4::jsonb,'template',$3,'revision',u.website_revision) FROM target t JOIN updated u ON u.organization_id=t.organization_id RETURNING id) SELECT id FROM logged`,
     [
       caseId,
       a.id,
@@ -269,7 +270,7 @@ export async function starterDocumentAction(
     throw Error(
       "Only an assigned agent with current permission can prepare a draft.",
     );
-  const template = getWebsiteTemplate(templateId);
+  const template = getSelectableWebsiteTemplate(templateId);
   if (!template) throw Error("Template unavailable.");
   const profile = (
     await query(

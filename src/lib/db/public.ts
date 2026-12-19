@@ -136,12 +136,15 @@ export async function getPublicSiteBySubdomain(
   if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(subdomain)) return null;
   const sql = getSql();
   const rows =
-    await sql`SELECT * FROM business_profiles WHERE subdomain = ${subdomain} AND published = true`;
+    await sql`SELECT * FROM business_profiles WHERE subdomain = ${subdomain} AND published = true
+      AND to_jsonb(business_profiles)->>'website_deleted_at' IS NULL
+      AND to_jsonb(business_profiles)->>'website_purged_at' IS NULL`;
   let row: Record<string, unknown> | undefined = rows[0];
   if (!row) {
     try {
       const extra =
-        await sql`SELECT to_jsonb(p) base,w.id,w.name,w.subdomain,w.template_id,w.document,w.revision,w.published FROM business_websites w JOIN business_profiles p ON p.organization_id=w.organization_id WHERE w.subdomain=${subdomain} AND w.published=true LIMIT 1`;
+        await sql`SELECT to_jsonb(p) base,w.id,w.name,w.subdomain,w.template_id,w.document,w.revision,w.published FROM business_websites w JOIN business_profiles p ON p.organization_id=w.organization_id WHERE w.subdomain=${subdomain} AND w.published=true
+          AND to_jsonb(w)->>'deleted_at' IS NULL AND to_jsonb(w)->>'purged_at' IS NULL LIMIT 1`;
       const w = extra[0];
       if (w)
         row = {
@@ -175,6 +178,7 @@ export async function getPublicSiteBySubdomain(
           AND current.site_id IS NOT DISTINCT FROM a.site_id AND NOT current.is_alias
         JOIN business_profiles p ON p.organization_id=a.organization_id AND p.subdomain=current.subdomain
         WHERE a.subdomain=${subdomain} AND a.site_id IS NULL AND p.published=true
+          AND to_jsonb(p)->>'website_deleted_at' IS NULL AND to_jsonb(p)->>'website_purged_at' IS NULL
         UNION ALL
         SELECT to_jsonb(p)||jsonb_build_object(
           'id',w.id,'display_name',w.name,'subdomain',w.subdomain,
@@ -187,6 +191,7 @@ export async function getPublicSiteBySubdomain(
         JOIN business_websites w ON w.id=a.site_id AND w.organization_id=a.organization_id AND w.subdomain=current.subdomain
         JOIN business_profiles p ON p.organization_id=w.organization_id
         WHERE a.subdomain=${subdomain} AND w.published=true
+          AND to_jsonb(w)->>'deleted_at' IS NULL AND to_jsonb(w)->>'purged_at' IS NULL
         LIMIT 1`;
       row = aliases[0]?.profile as Record<string, unknown> | undefined;
     } catch (error) {
@@ -232,11 +237,14 @@ export async function getOrganizationIdBySubdomain(
   if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(subdomain)) return null;
   const sql = getSql();
   const rows =
-    await sql`SELECT organization_id FROM business_profiles WHERE subdomain = ${subdomain}`;
+    await sql`SELECT organization_id FROM business_profiles WHERE subdomain = ${subdomain}
+      AND to_jsonb(business_profiles)->>'website_deleted_at' IS NULL
+      AND to_jsonb(business_profiles)->>'website_purged_at' IS NULL`;
   if (rows[0]) return rows[0].organization_id as string;
   try {
     const extra =
-      await sql`SELECT organization_id FROM business_websites WHERE subdomain=${subdomain}`;
+      await sql`SELECT organization_id FROM business_websites WHERE subdomain=${subdomain}
+        AND to_jsonb(business_websites)->>'deleted_at' IS NULL AND to_jsonb(business_websites)->>'purged_at' IS NULL`;
     if (extra[0]) return String(extra[0].organization_id);
     const aliases = await sql`
       SELECT a.organization_id FROM website_subdomain_aliases a
@@ -245,7 +253,10 @@ export async function getOrganizationIdBySubdomain(
       JOIN business_profiles p ON p.organization_id=a.organization_id
       LEFT JOIN business_websites w ON w.id=a.site_id AND w.organization_id=a.organization_id
       WHERE a.subdomain=${subdomain} AND (
-        (a.site_id IS NULL AND p.subdomain=current.subdomain) OR w.subdomain=current.subdomain
+        (a.site_id IS NULL AND p.subdomain=current.subdomain
+          AND to_jsonb(p)->>'website_deleted_at' IS NULL AND to_jsonb(p)->>'website_purged_at' IS NULL)
+        OR (w.subdomain=current.subdomain
+          AND to_jsonb(w)->>'deleted_at' IS NULL AND to_jsonb(w)->>'purged_at' IS NULL)
       ) LIMIT 1`;
     return aliases[0] ? String(aliases[0].organization_id) : null;
   } catch (error) {

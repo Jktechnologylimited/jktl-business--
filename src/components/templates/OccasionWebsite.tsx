@@ -96,9 +96,6 @@ export function OccasionWebsite({
     }
   };
   const socials = (doc.socials || []).filter((s) => safeUrl(s.url));
-  const whatsapp = (beauty.contact.whatsapp || phone)
-    .replace(/\D/g, "")
-    .replace(/^0(?=\d{10}$)/, "234");
   const heading =
     service?.title ||
     (
@@ -461,15 +458,6 @@ export function OccasionWebsite({
       )}
       {email && <a href={`mailto:${email}`}>{email}</a>}
       {phone && <a href={`tel:${phone}`}>{phone}</a>}
-      {/^\d{7,15}$/.test(whatsapp) && (
-        <a
-          href={`https://wa.me/${whatsapp}`}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Chat on WhatsApp <ArrowUpRight size={14} />
-        </a>
-      )}
       {safeUrl(beauty.contact.mapUrl) && (
         <a
           href={beauty.contact.mapUrl}

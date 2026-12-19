@@ -8,7 +8,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createElement } from "react";
 import { PGlite } from "@electric-sql/pglite";
 import * as catalogue from "../src/lib/website-templates.ts";
-import * as storage from "../src/lib/website-template-store.ts";
+import whatsappRenderer from "./fixtures/whatsapp-renderer.mjs";
+import { assertPublicTemplateParity } from "./fixtures/template-parity.mjs";
 const require = createRequire(import.meta.url);
 function loadTs(path, dependencies) {
   const source = readFileSync(new URL(path, import.meta.url), "utf8");
@@ -23,11 +24,13 @@ function loadTs(path, dependencies) {
   const exports = {};
   new Function("require", "exports", code)((name) => {
     if (name in dependencies) return dependencies[name];
+    if (name === "@/components/whatsapp/website-whatsapp") return whatsappRenderer;
     if (name === "lucide-react") return require("lucide-react");
     throw new Error(`Unexpected dependency ${name}`);
   }, exports);
   return exports;
 }
+const storage = loadTs("../src/lib/website-template-store.ts", { "./website-templates": catalogue });
 const { BeautyWebsite, BeautyRequestForm } = loadTs(
   "../src/components/templates/BeautyWebsite.tsx",
   {
@@ -168,11 +171,15 @@ test("all industry templates plus the new beauty atelier and blanks have complet
     );
     assert.equal(
       catalogue.templateEditorPath(template.id),
-      `/business/website/template?template=${template.id}`,
+      catalogue.isSelectableWebsiteTemplate(template)
+        ? `/business/website/template?template=${template.id}`
+        : "/business/templates",
     );
     assert.equal(
       catalogue.templateLoginPath(template.id),
-      `/login?template=${template.id}`,
+      catalogue.isSelectableWebsiteTemplate(template)
+        ? `/login?template=${template.id}`
+        : "/login",
     );
     assert.ok(
       existsSync(
@@ -256,7 +263,7 @@ test("actual full-site renderer renders every template and safely escapes edited
     );
     assert.ok(
       html.includes(
-        (template.document.design === "medical" ? "" : "https://business.jktl.com.ng") + `/login?template=${template.id}`,
+        (template.document.design === "medical" ? "" : "https://business.jktl.com.ng") + catalogue.templateLoginPath(template.id),
       ),
       template.id,
     );
@@ -365,16 +372,13 @@ test("actual full-site renderer renders every template and safely escapes edited
   assert.ok(contactHtml.includes("mailto:owner@example.com"));
   assert.ok(contactHtml.includes("tel:+2347000000000"));
 });
-test("Main and Business publish the same catalogue and renderer", (t) => {
+test("Main and Business publish the same catalogue, page content and visual assets", async (t) => {
   const root = new URL("../../jktl-main/", import.meta.url);
   if (!existsSync(root))
     return t.skip("Optional paired-checkout consistency check.");
+  await assertPublicTemplateParity(catalogue);
+  // The Business wrapper additionally supplies server-approved WhatsApp controls.
   for (const [a, b] of [
-    ["../src/lib/website-templates.ts", "lib/website-templates.ts"],
-    [
-      "../src/components/templates/OccasionWebsite.tsx",
-      "components/templates/OccasionWebsite.tsx",
-    ],
     [
       "../src/components/templates/OccasionWebsite.module.css",
       "components/templates/OccasionWebsite.module.css",
@@ -386,10 +390,6 @@ test("Main and Business publish the same catalogue and renderer", (t) => {
     [
       "../src/components/templates/JewelleryWebsite.module.css",
       "components/templates/JewelleryWebsite.module.css",
-    ],
-    [
-      "../src/components/templates/TemplateWebsite.tsx",
-      "components/templates/TemplateWebsite.tsx",
     ],
     [
       "../src/components/templates/DressmakerWebsite.tsx",
@@ -590,14 +590,14 @@ test("database and real save action: tenant isolation, roles, draft/publish, con
       },
     );
     await t.test(
-      "manager is allowed, all 20 templates can be persisted and the migration reruns safely",
+      "manager is allowed, all selectable templates can be persisted and the migration reruns safely",
       async () => {
         await query(
           "UPDATE organization_members SET role='manager' WHERE organization_id=$1",
           [orgA],
         );
         let revision = 2;
-        for (const template of catalogue.websiteTemplates) {
+        for (const template of catalogue.selectableWebsiteTemplates) {
           const result = await actions.saveWebsiteTemplateAction({
             ...input,
             revision,
@@ -648,6 +648,9 @@ test("template selection survives auth steps while rejecting unknown ids and ext
     assert.equal(selection.pendingTemplate(), "school");
     assert.equal(selection.pendingTemplate("church"), "church");
     assert.equal(selection.pendingTemplate("https://evil.example"), "");
+    assert.equal(selection.pendingTemplate("blank-website"), "");
+    selection.rememberTemplate("blank-landing");
+    assert.equal(selection.pendingTemplate(), "school");
     selection.rememberTemplate("unknown");
     assert.equal(selection.pendingTemplate(), "school");
     assert.equal(selection.templateBusinessType("law-firm"), "general");
@@ -692,6 +695,9 @@ test("template-based public sites retain actual booking, product and chat compon
       react: require("react"),
       "react/jsx-runtime": require("react/jsx-runtime"),
       "next/navigation": { useRouter: () => ({ push: () => {} }) },
+      "@/components/features/product-capabilities": {
+        useProductCapabilities: () => ({ aiChatbot: true, aiAssistant: true, whatsappClickToChat: true }),
+      },
       "framer-motion": { motion: {}, AnimatePresence: empty },
       "lucide-react": require("lucide-react"),
       "@/lib/actions/public-website-request-actions": {

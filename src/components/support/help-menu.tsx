@@ -1,4 +1,6 @@
 "use client";
+import { useProductCapabilities } from "@/components/features/product-capabilities";
+
 
 import Link from "next/link";
 import { useId, useRef, useState } from "react";
@@ -7,6 +9,7 @@ import { openSupportAssistant } from "./support-navigation";
 import styles from "./help-menu.module.css";
 
 export function HelpMenu({ compact = false }: { compact?: boolean }) {
+  const { aiAssistant } = useProductCapabilities();
   const knowledgeHref = "/help";
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -28,7 +31,7 @@ export function HelpMenu({ compact = false }: { compact?: boolean }) {
             <div><Search size={17} aria-hidden="true" /><input id={id + "-search"} name="q" placeholder="Try publishing, domains or billing" value={search} onChange={event => setSearch(event.target.value)} maxLength={200} /><button type="submit">Search</button></div>
           </form>
           <div className={styles.actions}>
-            <button type="button" className={styles.primary} onClick={() => { close(); openSupportAssistant(trigger.current); }}><Sparkles size={22} aria-hidden="true" /><span><strong>Ask JKTL AI</strong><small>Work through your question, one step at a time.</small></span><ArrowUpRight size={17} aria-hidden="true" /></button>
+            {aiAssistant && <button type="button" className={styles.primary} onClick={() => { close(); openSupportAssistant(trigger.current); }}><Sparkles size={22} aria-hidden="true" /><span><strong>Ask JKTL AI</strong><small>Work through your question, one step at a time.</small></span><ArrowUpRight size={17} aria-hidden="true" /></button>}
             <Link prefetch={false} href="/business/help" onClick={close}><Headset size={22} aria-hidden="true" /><span><strong>Messages & human support</strong><small>Start a request or return to your conversations.</small></span><ArrowUpRight size={17} aria-hidden="true" /></Link>
             <Link prefetch={false} href={knowledgeHref} onClick={close}><BookOpen size={22} aria-hidden="true" /><span><strong>Browse the guides</strong><small>Clear instructions for the next step.</small></span><ArrowUpRight size={17} aria-hidden="true" /></Link>
           </div>

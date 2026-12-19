@@ -15,6 +15,9 @@ function mapOrg(row: Record<string, unknown>): Organization {
 
 function mapProfile(row: Record<string, unknown>): BusinessProfile {
   return {
+    websiteDeletedAt: row.website_deleted_at ? isoDate(row.website_deleted_at as string) : null,
+    websiteScheduledPurgeAt: row.website_scheduled_purge_at ? isoDate(row.website_scheduled_purge_at as string) : null,
+    websitePurgedAt: row.website_purged_at ? isoDate(row.website_purged_at as string) : null,
     id: row.id as string,
     organizationId: row.organization_id as string,
     businessType: row.business_type as BusinessType,
@@ -161,6 +164,8 @@ export async function updateWebsiteSettings(orgId: string, patch: WebsiteSetting
         about_long = COALESCE(${patch.aboutLong ?? null}, about_long),
         facebook_url = ${patch.facebookUrl}, snapchat_url = ${patch.snapchatUrl}, font_pair_id = ${patch.fontPairId}
     WHERE organization_id = ${orgId} AND subdomain = ${patch.subdomain}
+      AND to_jsonb(business_profiles)->>'website_deleted_at' IS NULL
+      AND to_jsonb(business_profiles)->>'website_purged_at' IS NULL
       AND (NOT ${patch.published} OR EXISTS(
         SELECT 1 FROM website_subdomains r WHERE r.subdomain=business_profiles.subdomain
           AND r.organization_id=business_profiles.organization_id AND r.site_id IS NULL AND NOT r.is_alias

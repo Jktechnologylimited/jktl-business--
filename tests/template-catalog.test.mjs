@@ -8,7 +8,7 @@ import ts from "typescript";
 import * as catalog from "../src/lib/website-templates.ts";
 const require = createRequire(import.meta.url);
 function load() {
-  const module = { exports: {} };
+  const fixtureModule = { exports: {} };
   const dependencies = {
     react: require("react"),
     "framer-motion": require("framer-motion"),
@@ -89,10 +89,10 @@ function load() {
       if (name in dependencies) return dependencies[name];
       throw Error(name);
     },
-    module,
-    module.exports,
+    fixtureModule,
+    fixtureModule.exports,
   );
-  return module.exports.TemplateGallery;
+  return fixtureModule.exports.TemplateGallery;
 }
 const Gallery = load();
 test("public catalog uses preview/sign-in routes and Business starts a new site with the selected template", () => {
@@ -114,17 +114,17 @@ test("public catalog uses preview/sign-in routes and Business starts a new site 
       html.indexOf("Law Firm</") < html.indexOf("Church &amp; Ministry</"),
     );
     assert.match(html, /aria-label="Template information"/);
-    assert.ok(html.includes(String(catalog.websiteTemplates.length)));
+    assert.ok(html.includes(String(catalog.selectableWebsiteTemplates.length)));
     assert.match(html, /target="_blank" rel="noopener noreferrer"/);
   }
 });
-test("blank filter shows both existing blank starting points and the matched Main catalog uses the same source/styles", (t) => {
+test("blank starting points are excluded while the matched Main catalog uses the same filter controls", (t) => {
   const html = renderToStaticMarkup(
-    createElement(Gallery, { initialType: "blank" }),
+    createElement(Gallery),
   );
-  assert.equal((html.match(/<article/g) || []).length, 2);
-  assert.match(html, /\/templates\/blank-website/);
-  assert.match(html, /\/templates\/blank-landing/);
+  assert.equal((html.match(/<article/g) || []).length, 24);
+  assert.doesNotMatch(html, /\/templates\/blank-(?:website|landing)/);
+  assert.doesNotMatch(html, /Blank templates|Blank starting points/);
   const main = new URL("../../jktl-main/", import.meta.url);
   if (!existsSync(main)) return t.skip("Optional paired checkout");
   // Business intentionally has account-aware new-site actions; the public

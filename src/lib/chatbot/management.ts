@@ -1,4 +1,5 @@
 import "server-only";
+import { productCapabilities } from "@/lib/product-capabilities";
 import { actor, audit, botFor, limits, query, secret } from "./store";
 import {
   hostname,
@@ -68,6 +69,7 @@ export async function dashboard(target?: unknown) {
   )[0];
   let deployed = false;
   try {
+    if (!productCapabilities().aiChatbot) throw Error("CHATBOT_DISABLED");
     const response = await fetch(publicOrigin() + "/chatbots/widget.js", {
       cache: "no-store",
       signal: AbortSignal.timeout(3000),
@@ -84,8 +86,9 @@ export async function dashboard(target?: unknown) {
     entitlements: ent,
     bots: details,
     usage: usage || { completed: 0 },
-    productEnabled: Boolean(config?.product_enabled),
+    productEnabled: productCapabilities().aiChatbot && Boolean(config?.product_enabled),
     providerReady: Boolean(
+      productCapabilities().aiChatbot &&
       process.env.DEEPSEEK_API_KEY &&
       config?.ai_enabled &&
       config.model_verified &&

@@ -2,11 +2,12 @@
 /* eslint @typescript-eslint/no-require-imports: "off" -- CommonJS browser harness. */
 const fs = require("node:fs"),
   path = require("node:path"),
-  os = require("node:os"),
   http = require("node:http"),
   { chromium } = require("playwright");
 const root = path.resolve(__dirname, ".."),
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), "jktl-websites-"));
+  artifacts = path.resolve(root, "../exports/multiple-websites-browser");
+fs.mkdirSync(artifacts, { recursive: true });
+const dir = fs.mkdtempSync(path.join(artifacts, "fixture-"));
 const file = (n, s) => {
   const p = path.join(dir, n);
   fs.writeFileSync(p, s);
@@ -32,6 +33,9 @@ const canvas = file(
   "canvas.js",
   `import React from'react';export function TemplateCanvas(){return React.createElement('p',null,'Website preview fixture')}export function BeautyFields(){return null}`,
 );
+// Scoped WhatsApp styles are not the subject of these website-management checks.
+// Keep the real fields/capability hook and compile their class names for the fixture.
+const cssModuleLoader = file("css-module-loader.cjs", `module.exports=source=>'module.exports='+JSON.stringify(Object.fromEntries([...source.matchAll(/\\.([a-zA-Z_][a-zA-Z0-9_-]*)/g)].map(match=>[match[1],match[1]])))`);
 const store = file(
   "store.js",
   `const params=new URLSearchParams(location.search);export const primary={id:'primary-profile',organizationId:'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',displayName:'Primary Business',subdomain:params.get('view')==='edit-empty'?'':params.get('view')==='edit-legacy'?'legacy-business-with-a-long-existing-address':'primary-site',websiteTemplateId:'blank-website',websiteRevision:0,published:true,customDomain:params.has('custom')?'primary.example.test':'',customDomainVerified:params.has('custom')};const state={mode:'live',data:{profile:primary},setWebsiteProfile:p=>{window.primaryWasUpdated=true}};export function useBusinessStore(fn){return fn(state)}`,
@@ -49,7 +53,7 @@ export async function saveWebsiteTemplateAction(input){if(!['edit-empty','edit-l
 );
 const entry = file(
   "entry.js",
-  `import React from'react';import{createRoot}from'react-dom/client';import{SiteList}from${JSON.stringify(path.join(root, "src/components/websites/site-list.tsx"))};import{CreateWebsite}from${JSON.stringify(path.join(root, "src/components/websites/create-website.tsx"))};import{TemplateEditor}from${JSON.stringify(path.join(root, "src/components/templates/TemplateEditor.tsx"))};import{primary}from'./store.js';import{templateDraft}from${JSON.stringify(path.join(root, "src/lib/website-templates.ts"))};const mode=new URLSearchParams(location.search).get('view');const site='bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';createRoot(document.getElementById('app')).render(React.createElement('main',{className:'mx-auto max-w-5xl p-4 sm:p-8'},mode==='create'?React.createElement(CreateWebsite,{selected:'blank-website',businessName:'Primary'}):mode==='edit'?React.createElement(TemplateEditor,{initialProfile:{...primary,id:site,subdomain:'campaign-site',websiteTemplateId:'blank-website',websiteDocument:templateDraft('blank-website','Campaign'),published:false},selectedId:'blank-website',siteId:site}):['edit-empty','edit-legacy'].includes(mode)?React.createElement(TemplateEditor,{initialProfile:{...primary,published:mode==='edit-legacy',websiteDocument:templateDraft('blank-website','Primary Business')},selectedId:'blank-website'}):React.createElement(SiteList,{mode:'live'})));`,
+  `import React from'react';import{createRoot}from'react-dom/client';import{SiteList}from${JSON.stringify(path.join(root, "src/components/websites/site-list.tsx"))};import{CreateWebsite}from${JSON.stringify(path.join(root, "src/components/websites/create-website.tsx"))};import{TemplateEditor}from${JSON.stringify(path.join(root, "src/components/templates/TemplateEditor.tsx"))};import{primary}from'./store.js';import{templateDraft}from${JSON.stringify(path.join(root, "src/lib/website-templates.ts"))};const mode=new URLSearchParams(location.search).get('view');const site='bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';createRoot(document.getElementById('app')).render(React.createElement('main',{className:'mx-auto max-w-5xl p-4 sm:p-8'},mode==='create'?React.createElement(CreateWebsite,{selected:'law-firm',businessName:'Primary'}):mode==='edit'?React.createElement(TemplateEditor,{initialProfile:{...primary,id:site,subdomain:'campaign-site',websiteTemplateId:'blank-website',websiteDocument:templateDraft('blank-website','Campaign'),published:false},selectedId:'blank-website',siteId:site}):['edit-empty','edit-legacy'].includes(mode)?React.createElement(TemplateEditor,{initialProfile:{...primary,published:mode==='edit-legacy',websiteDocument:templateDraft('blank-website','Primary Business')},selectedId:'blank-website'}):React.createElement(SiteList,{mode:'live'})));`,
 );
 require("next/dist/compiled/webpack/webpack").webpack(
   {
@@ -57,7 +61,7 @@ require("next/dist/compiled/webpack/webpack").webpack(
     entry,
     output: { path: dir, filename: "bundle.js" },
     module: {
-      rules: [{ test: /\.tsx?$/, exclude: /node_modules/, use: loader }],
+      rules: [{ test: /\.tsx?$/, exclude: /node_modules/, use: loader }, { test: /\.module\.css$/, use: cssModuleLoader }],
     },
     resolve: {
       extensions: [".tsx", ".ts", ".js", ".json"],
@@ -273,6 +277,8 @@ require("next/dist/compiled/webpack/webpack").webpack(
             "primary-online"
           )
             throw Error("Suggestion selection lost");
+          if ((await p.evaluate(() => window.createdSite.templateId)) !== "law-firm")
+            throw Error("New website did not preserve its selectable professional template");
           await p.goto(base + "/?view=edit");
           await p.getByLabel("Publish website", { exact: false }).check();
           await p

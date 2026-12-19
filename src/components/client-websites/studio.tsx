@@ -12,7 +12,7 @@ import {
   LockKeyhole,
 } from "lucide-react";
 import {
-  websiteTemplates,
+  selectableWebsiteTemplates,
   templateDraft,
   getWebsiteTemplate,
   personalizeWebsiteDocument,
@@ -223,7 +223,7 @@ function NewWebsite() {
             onChange={(e) => change("templateId", e.target.value)}
           >
             <option value="">Choose a template</option>
-            {websiteTemplates.map((t) => (
+            {selectableWebsiteTemplates.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name} — {t.category}
               </option>
@@ -280,7 +280,7 @@ function Editor({ draft }: { draft: DraftDetail }) {
     editing.document.design === "medical" &&
     editing.document.medicalVariant === selected.document.medicalVariant &&
     editing.document.medicalLayoutVersion !== 2;
-  const filtered = websiteTemplates
+  const filtered = selectableWebsiteTemplates
     .filter((t) =>
       (t.name + " " + t.category).toLowerCase().includes(search.toLowerCase()),
     )

@@ -1,4 +1,5 @@
 import "server-only";
+import { productCapabilities } from "@/lib/product-capabilities";
 import { smsSegments } from "@/lib/ai/sms";
 // Re-exported so a caller imports one module: the network client and the payload
 // helpers belong to the same provider. The implementations are in
@@ -206,9 +207,12 @@ export async function sendSms(input: SendSmsInput): Promise<SendSmsResult> {
   };
 }
 
-/** WhatsApp, on the same account. Twilio prefixes the address with `whatsapp:`. */
+/** Retained legacy seam. SMS fallback is unsafe without a verified, tenant-owned
+ * WhatsApp connection: setup intent and platform flags never authorize a send. */
 export async function sendWhatsApp(input: SendSmsInput): Promise<SendSmsResult> {
-  return sendSms(input);
+  if (!input || !productCapabilities().whatsappAutomation)
+    return { ok: false, error: "WHATSAPP_AUTOMATION_DISABLED", status: 503, segments: 0 };
+  return { ok: false, error: "WHATSAPP_CONNECTION_NOT_VERIFIED", status: 503, segments: 0 };
 }
 
 export type BalanceResult = { ok: true; balance: number; currency: string } | { ok: false; error: string };

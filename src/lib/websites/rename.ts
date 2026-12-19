@@ -21,6 +21,8 @@ export async function renameWebsiteAddress(query: Query, input: RenameAddressInp
   const rows = await query(`WITH changed AS(
     UPDATE ${table} SET subdomain=$2,${primary ? "website_revision=website_revision+1" : "revision=revision+1,updated_at=now()"}
     WHERE ${identity} AND subdomain=$3 AND subdomain IS DISTINCT FROM $2 AND ${authority}
+      AND to_jsonb(${table})->>'${primary ? "website_deleted_at" : "deleted_at"}' IS NULL
+      AND to_jsonb(${table})->>'${primary ? "website_purged_at" : "purged_at"}' IS NULL
     RETURNING organization_id,subdomain${primary ? "" : ",id"}
   ), logged AS(
     INSERT INTO website_address_changes(organization_id,site_id,actor_id,actor_kind,previous_subdomain,new_subdomain)

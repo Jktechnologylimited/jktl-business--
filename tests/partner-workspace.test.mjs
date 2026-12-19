@@ -5,10 +5,15 @@ import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import {
   getWebsiteTemplate,
+  getSelectableWebsiteTemplate,
   templateDraft,
   parseWebsiteDocument,
 } from "../src/lib/website-templates.ts";
-import { saveTemplateDocument } from "../src/lib/website-template-store.ts";
+
+import * as catalogue from "../src/lib/website-templates.ts";
+import { load } from "./fixtures/lifecycle-db.mjs";
+const { saveTemplateDocument } = load("src/lib/website-template-store.ts", { "./website-templates": catalogue });
+
 const p = "10000000-0000-4000-8000-000000000001",
   org = "10000000-0000-4000-8000-000000000002",
   w = "10000000-0000-4000-8000-000000000003";
@@ -34,7 +39,7 @@ test("partner website operations reuse the customer save engine and enforce curr
         },
         product: async () => {},
       },
-      "@/lib/website-templates": { getWebsiteTemplate, parseWebsiteDocument },
+      "@/lib/website-templates": { getWebsiteTemplate, getSelectableWebsiteTemplate, parseWebsiteDocument },
       "@/lib/website-template-store": { saveTemplateDocument },
       "@/lib/support/service": { rate: async () => {} },
       "next/cache": { revalidatePath: () => {} },

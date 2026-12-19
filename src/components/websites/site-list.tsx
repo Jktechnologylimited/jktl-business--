@@ -6,10 +6,12 @@ import { ExternalLink, Plus, Copy, ArrowUpRight } from "lucide-react";
 import { listBusinessWebsitesAction } from "@/lib/actions/multiple-website-actions";
 import { websiteUrl, type WebsiteCard } from "@/lib/websites/model";
 import { RenameAddressForm } from "./rename-address";
+import { useProductCapabilities } from "@/components/features/product-capabilities";
 export function SiteList({ mode, onPrimaryAddressChange }: {
   mode: "demo" | "live";
   onPrimaryAddressChange?: (subdomain: string) => void;
 }) {
+  const capabilities = useProductCapabilities();
   const [sites, setSites] = useState<WebsiteCard[]>([]),
     [loading, setLoading] = useState(mode === "live"),
     [error, setError] = useState(""),
@@ -95,9 +97,10 @@ export function SiteList({ mode, onPrimaryAddressChange }: {
         >
           Website metrics
         </Link>
-        <Link href="/business/chatbot" className="text-blue-600 underline">
+        {capabilities.aiChatbot && <Link href="/business/chatbot" className="text-blue-600 underline">
           Website chatbot
-        </Link>
+        </Link>}
+        {canRename && <Link href="/business/website/deleted" className="text-blue-600 underline">Recently Deleted</Link>}
       </div>
       {loading && (
         <p
@@ -126,7 +129,7 @@ export function SiteList({ mode, onPrimaryAddressChange }: {
             Start your first website, then build more.
           </h2>
           <p className="my-4 text-sm leading-7 text-ink-muted">
-            Choose an industry template, a blank website or a landing page.
+            Choose a professionally designed industry website or landing page.
             Reserve an available subdomain and publish when your content is
             ready.
           </p>
@@ -253,6 +256,8 @@ export function SiteList({ mode, onPrimaryAddressChange }: {
                   Metrics
                 </Link>
               )}
+              {manage && s.kind !== "custom" && <Link href={s.editUrl + "#whatsapp-chat"} className="min-h-11 content-center text-blue-600 underline">WhatsApp &amp; Chat</Link>}
+              {canRename && s.kind !== "custom" && <Link href={"/business/website/settings?site=" + s.id} className="min-h-11 content-center text-blue-600 underline">Website settings</Link>}
               <Link
                 href={
                   s.kind === "template"

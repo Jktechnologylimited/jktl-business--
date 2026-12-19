@@ -15,6 +15,7 @@ import { ArrowUpRight,
 import { ClientServices } from "./client-services";
 import {
   websiteTemplates,
+  selectableWebsiteTemplates,
   templateDraft,
   type WebsiteDocument,
 } from "@/lib/website-templates";
@@ -104,7 +105,7 @@ export function PartnerWorkspace({
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
-  const filtered = websiteTemplates.filter(
+  const filtered = selectableWebsiteTemplates.filter(
       (t) =>
         (!category || t.category === category) &&
         (t.name + " " + t.category)
@@ -414,7 +415,7 @@ export function PartnerWorkspace({
                             <option value="">All industries</option>
                             {[
                               ...new Set(
-                                websiteTemplates.map((t) => t.category),
+                                selectableWebsiteTemplates.map((t) => t.category),
                               ),
                             ].map((v) => (
                               <option key={v}>{v}</option>

@@ -5,6 +5,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { load } from "./fixtures/lifecycle-db.mjs";
 import * as catalog from "../src/lib/website-templates.ts";
+import whatsappRenderer from "./fixtures/whatsapp-renderer.mjs";
+import { assertPublicTemplateParity } from "./fixtures/template-parity.mjs";
 
 const css = { __esModule: true, default: new Proxy({}, { get: (_, key) => String(key) }) };
 const beauty = load("src/components/templates/BeautyWebsite.tsx", { "@/lib/website-templates": catalog, "./BeautyWebsite.module.css": css });
@@ -69,8 +71,9 @@ test("the coffee landing page has one server-rendered H1, real section links and
   assert.equal(descriptions.size, paths.length);
 });
 
-test("coffee assets, font license and renderers are local and mirrored across both sites", () => {
-  for (const [business, main] of [["src/lib/website-templates.ts", "lib/website-templates.ts"], ["src/components/templates/CoffeeWebsite.tsx", "components/templates/CoffeeWebsite.tsx"], ["src/components/templates/CoffeeWebsite.module.css", "components/templates/CoffeeWebsite.module.css"]]) {
+test("coffee assets, font license and renderers are local and mirrored across both sites", async () => {
+  await assertPublicTemplateParity(catalog);
+  for (const [business, main] of [["src/components/templates/CoffeeWebsite.tsx", "components/templates/CoffeeWebsite.tsx"], ["src/components/templates/CoffeeWebsite.module.css", "components/templates/CoffeeWebsite.module.css"]]) {
     assert.equal(readFileSync(new URL("../" + business, import.meta.url), "utf8"), readFileSync(new URL("../../jktl-main/" + main, import.meta.url), "utf8"));
   }
   for (const image of [template.document.heroImage, template.document.aboutImage, ...template.document.gallery.map(item => item.src), ...template.document.offerings.map(item => item.image)]) {
@@ -128,7 +131,7 @@ test("published coffee enquiries retain tenant scope and never create a paid boo
 });
 
 test("the shared renderer dispatches coffee without changing saved legacy templates", () => {
-  const { TemplateWebsite } = load("src/components/templates/TemplateWebsite.tsx", { "@/lib/website-templates": catalog, "./CoffeeWebsite": { CoffeeWebsite }, "./BeautyWebsite": beauty, "./MedicalWebsite": { MedicalWebsite: () => null }, "./JewelleryWebsite": { JewelleryWebsite: () => null }, "./DressmakerWebsite": { DressmakerWebsite: () => null }, "./LegalWebsite": { LegalWebsite: () => null }, "./CosmeticsWebsite": { CosmeticsWebsite: () => null }, "./OccasionWebsite": { OccasionWebsite: () => null }, "./TattooWebsite": { TattooWebsite: () => null }, "./TemplateWebsite.module.css": css });
+  const { TemplateWebsite } = load("src/components/templates/TemplateWebsite.tsx", { "@/lib/website-templates": catalog, "@/components/whatsapp/website-whatsapp":whatsappRenderer, "./CoffeeWebsite": { CoffeeWebsite }, "./BeautyWebsite": beauty, "./MedicalWebsite": { MedicalWebsite: () => null }, "./JewelleryWebsite": { JewelleryWebsite: () => null }, "./DressmakerWebsite": { DressmakerWebsite: () => null }, "./LegalWebsite": { LegalWebsite: () => null }, "./CosmeticsWebsite": { CosmeticsWebsite: () => null }, "./OccasionWebsite": { OccasionWebsite: () => null }, "./TattooWebsite": { TattooWebsite: () => null }, "./TemplateWebsite.module.css": css });
   const html = renderToStaticMarkup(createElement(TemplateWebsite, { template, document: template.document }));
   assert.match(html, /data-layout="coffee"/);
   assert.match(html, /data-page-kind="landing"/);

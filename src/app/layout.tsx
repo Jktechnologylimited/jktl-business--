@@ -1,3 +1,5 @@
+import { productCapabilities } from "@/lib/product-capabilities";
+import { ProductCapabilitiesProvider } from "@/components/features/product-capabilities";
 import {FeatureBadgeProvider} from "@/components/features/FeatureBadge";
 import { InstallPrompt } from "@/components/pwa/InstallPrompt";
 import { LanguageProvider } from "@/components/i18n/LanguageProvider";
@@ -61,13 +63,13 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body className="font-body antialiased">
-        <LanguageProvider><FeatureBadgeProvider>
+        <ProductCapabilitiesProvider value={productCapabilities()}><LanguageProvider><FeatureBadgeProvider>
           <AppBootstrap />
           <PublicTemplateHelp />
           {children}
           <Toaster />
           <InstallPrompt />
-        </FeatureBadgeProvider></LanguageProvider>
+        </FeatureBadgeProvider></LanguageProvider></ProductCapabilitiesProvider>
       </body>
     </html>
   );

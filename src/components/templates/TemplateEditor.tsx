@@ -27,6 +27,7 @@ import { BeautyFields } from "./BeautyFields";
 import { TemplateCanvas } from "./TemplateCanvas";
 import { WebsiteContactFields } from "./WebsiteContactFields";
 import { RenameAddressForm } from "@/components/websites/rename-address";
+import { WebsiteWhatsAppSettingsFields } from "@/components/whatsapp/website-whatsapp-settings";
 export function TemplateEditor({
   initialProfile,
   selectedId,
@@ -369,6 +370,7 @@ export function TemplateEditor({
               </div>
             </div>
           </details>
+          <WebsiteWhatsAppSettingsFields value={content} onChange={setContent} />
           <details className="rounded-xl border border-border bg-surface p-5">
             <summary className="cursor-pointer font-semibold">
               <T>About your business</T>

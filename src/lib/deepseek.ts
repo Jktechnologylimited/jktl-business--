@@ -1,4 +1,5 @@
 import "server-only";
+import { productCapabilities } from "./product-capabilities";
 
 /**
  * DeepSeek client — the cognitive layer of the intercept pipeline.
@@ -70,8 +71,8 @@ export type ChatResult =
     }
   | { ok: false; error: string; retryable: boolean };
 
-export function isDeepSeekConfigured(): boolean {
-  return Boolean(process.env.DEEPSEEK_API_KEY);
+export function isDeepSeekConfigured(feature: "aiAssistant" | "aiChatbot" = "aiAssistant"): boolean {
+  return productCapabilities()[feature] && Boolean(process.env.DEEPSEEK_API_KEY);
 }
 
 /**
@@ -93,6 +94,8 @@ function baseUrl(): string {
 
 export interface ChatCompletionInput {
   messages: ChatMessage[];
+  /** All callers choose their product; omitted means platform assistant/content generation. */
+  capability?: "aiAssistant" | "aiChatbot";
   tools?: ToolDefinition[];
   /** "auto" lets the model decide; "none" forbids tool use for this turn. */
   toolChoice?: "auto" | "none";
@@ -124,6 +127,8 @@ interface DeepSeekResponse {
 export async function chatComplete(
   input: ChatCompletionInput,
 ): Promise<ChatResult> {
+  if (!productCapabilities()[input.capability ?? "aiAssistant"])
+    return { ok: false, error: "AI_FEATURE_DISABLED", retryable: false };
   const apiKey = process.env.DEEPSEEK_API_KEY;
   if (!apiKey)
     return {
@@ -234,6 +239,7 @@ export async function* chatStream(input: {
   usage?: { input: number; output: number };
   done?: boolean;
 }> {
+  if (!productCapabilities().aiChatbot) throw Error("CHATBOT_DISABLED");
   const apiKey = process.env.DEEPSEEK_API_KEY;
   if (!apiKey || !input.model) throw Error("AI_NOT_CONFIGURED");
   const response = await fetch(`${baseUrl()}/chat/completions`, {

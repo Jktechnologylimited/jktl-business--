@@ -1,18 +1,18 @@
 import type { BusinessType } from "./types";
-import { getWebsiteTemplate } from "./website-templates";
+import { getWebsiteTemplate, getSelectableWebsiteTemplate } from "./website-templates";
 const key = "jktl.pending-website-template";
 export function rememberTemplate(id: string) {
-  if (typeof window === "undefined" || !getWebsiteTemplate(id)) return;
+  if (typeof window === "undefined" || !getSelectableWebsiteTemplate(id)) return;
   try {
     window.sessionStorage.setItem(key, id);
   } catch {}
 }
 export function pendingTemplate(queryId?: string | null): string {
   if (queryId !== undefined && queryId !== null)
-    return getWebsiteTemplate(queryId)?.id || "";
+    return getSelectableWebsiteTemplate(queryId)?.id || "";
   if (typeof window === "undefined") return "";
   try {
-    return getWebsiteTemplate(window.sessionStorage.getItem(key))?.id || "";
+    return getSelectableWebsiteTemplate(window.sessionStorage.getItem(key))?.id || "";
   } catch {
     return "";
   }

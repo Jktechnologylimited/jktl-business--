@@ -76,6 +76,8 @@ export type WebsiteDocument = {
   blank?: boolean;
   logoUrl?: string;
   contactDetails?: WebsiteContactDetails;
+  /** Customer-configured click-to-chat. This never enables API messaging or AI. */
+  whatsapp?: WebsiteWhatsAppSettings;
   serviceAreas?: string[];
   socials?: { platform: string; url: string }[];
   reviews?: { name: string; quote: string; rating: number }[];
@@ -117,6 +119,66 @@ export type WebsiteTemplate = {
 };
 export type WebsiteContactDetails = Partial<Record<"email" | "phone" | "address" | "city" | "state", string>>;
 export type WebsiteIdentity = WebsiteContactDetails & { brandName?: string; logoUrl?: string };
+export type WebsiteWhatsAppSettings = {
+  enabled: boolean;
+  number: string;
+  placement: "left" | "right";
+  message: string;
+  contactButton: boolean;
+  contextualEnquiries: boolean;
+  availabilityNote: string;
+};
+
+/** Accept Nigerian national mobiles or explicit international numbers; never guess another country's code. */
+export function normalizeWebsiteWhatsAppNumber(raw: string): string | null {
+  if (typeof raw !== "string" || raw.length > 40 || !/^[+\d () .-]*$/.test(raw)) return null;
+  const input = raw.trim();
+  const digits = input.replace(/\D/g, "");
+  if (!digits || (input.includes("+") && !input.startsWith("+")) || (input.match(/\+/g)?.length || 0) > 1) return null;
+  if (/^0[789]\d{9}$/.test(digits)) return "234" + digits.slice(1);
+  if (/^[789]\d{9}$/.test(digits) && !input.startsWith("+")) return "234" + digits;
+  if (/^234[789]\d{9}$/.test(digits)) return digits;
+  if (input.startsWith("+") && /^[1-9]\d{7,14}$/.test(digits)) return digits;
+  if (/^00[1-9]\d{7,14}$/.test(digits)) return digits.slice(2);
+  return null;
+}
+
+export function parseWebsiteWhatsAppSettings(raw: unknown): WebsiteWhatsAppSettings {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw Error("Please check WhatsApp settings.");
+  const value = raw as Record<string, unknown>;
+  if (typeof value.enabled !== "boolean" || typeof value.number !== "string" || value.number.length > 40 || !["left", "right"].includes(String(value.placement)) || typeof value.contactButton !== "boolean" || typeof value.contextualEnquiries !== "boolean") throw Error("Please check WhatsApp settings.");
+  const string = (key: string, max: number) => {
+    if (typeof value[key] !== "string" || value[key].length > max || /[\u0000-\u001f<>]/.test(value[key])) throw Error("Please check the WhatsApp message and availability note.");
+    return value[key].trim();
+  };
+  const number = value.number.trim();
+  if ((number || value.enabled) && !normalizeWebsiteWhatsAppNumber(number)) throw Error("Please enter a valid WhatsApp number, including its country code.");
+  return { enabled: value.enabled, number, placement: value.placement as "left" | "right", message: string("message", 500), contactButton: value.contactButton, contextualEnquiries: value.contextualEnquiries, availabilityNote: string("availabilityNote", 240) };
+}
+
+/** Only an explicitly configured merchant WhatsApp number is eligible. A login or general phone is not consent. */
+export function websiteWhatsAppSettings(document: WebsiteDocument): WebsiteWhatsAppSettings {
+  if (document.whatsapp) return document.whatsapp;
+  const number = document.beauty?.contact.whatsapp || "";
+  return { enabled: Boolean(normalizeWebsiteWhatsAppNumber(number)), number, placement: "left", message: "", contactButton: true, contextualEnquiries: true, availabilityNote: "" };
+}
+
+export function websiteWhatsAppMessage(document: WebsiteDocument, context?: { kind: "service" | "product" | "appointment"; title?: string }): string {
+  const settings = websiteWhatsAppSettings(document);
+  const brand = document.brandName.trim();
+  if (settings.contextualEnquiries && context) {
+    const title = context.title?.trim();
+    if (context.kind === "appointment") return `Hello${brand ? " " + brand : ""}, I'd like to request an appointment${title ? " for " + title : ""}. Please let me know the next steps.`;
+    if (title) return `Hello${brand ? " " + brand : ""}, I'm interested in ${title}. Could you share more information?`;
+  }
+  return settings.message || `Hello${brand ? " " + brand : ""}, I found your website and would like to make an enquiry.`;
+}
+
+export function websiteWhatsAppHref(document: WebsiteDocument, context?: Parameters<typeof websiteWhatsAppMessage>[1]): string | null {
+  const settings = websiteWhatsAppSettings(document);
+  const number = normalizeWebsiteWhatsAppNumber(settings.number);
+  return settings.enabled && number ? `https://wa.me/${number}?text=${encodeURIComponent(websiteWhatsAppMessage(document, context))}` : null;
+}
 const seeds = [
   {
     id: "law-firm",
@@ -5042,12 +5104,21 @@ export const designedTemplateCount = websiteTemplates.filter(
 ).length;
 export const getWebsiteTemplate = (id: string | null | undefined) =>
   websiteTemplates.find((t) => t.id === id);
+/** Keep legacy blank definitions for rendering, but never offer them for new sites. */
+export const isSelectableWebsiteTemplate = (
+  template: WebsiteTemplate | null | undefined,
+): template is WebsiteTemplate => Boolean(template && template.kind !== "blank" && !template.document.blank);
+export const selectableWebsiteTemplates = websiteTemplates.filter(isSelectableWebsiteTemplate);
+export const getSelectableWebsiteTemplate = (id: string | null | undefined) =>
+  selectableWebsiteTemplates.find((template) => template.id === id);
+export const defaultWebsiteTemplateId = "nacre-aesthetics";
+
 export const templateEditorPath = (id: string) =>
-  getWebsiteTemplate(id)
+  getSelectableWebsiteTemplate(id)
     ? `/business/website/template?template=${encodeURIComponent(id)}`
     : "/business/templates";
 export const templateLoginPath = (id: string) =>
-  getWebsiteTemplate(id)
+  getSelectableWebsiteTemplate(id)
     ? `/login?template=${encodeURIComponent(id)}`
     : "/login";
 /** Rebrand text and metadata without changing routes, image URLs or a customer's own content. */
@@ -5271,6 +5342,7 @@ export function parseWebsiteDocument(raw: unknown): WebsiteDocument {
         throw new Error(`Please check ${key}.`);
       result[key] = source[key].trim();
     }
+  if (source.whatsapp !== undefined) result.whatsapp = parseWebsiteWhatsAppSettings(source.whatsapp);
   if (source.contactDetails !== undefined) {
     if (!source.contactDetails || typeof source.contactDetails !== "object" || Array.isArray(source.contactDetails)) throw Error("Please check business contact details.");
     const contact = source.contactDetails as Record<string, unknown>;

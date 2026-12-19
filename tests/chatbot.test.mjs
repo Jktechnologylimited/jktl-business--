@@ -19,6 +19,10 @@ function load(file, deps) {
     }).outputText,
   )(
     (n) => {
+      if (n === "@/lib/product-capabilities" || n === "./product-capabilities") return {
+        productCapabilities: () => ({ aiChatbot: true, aiAssistant: true }),
+        requireProductCapability: () => {},
+      };
       if (!(n in deps)) throw Error("Missing " + n);
       return deps[n];
     },

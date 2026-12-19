@@ -3,9 +3,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import * as subdomains from "../src/lib/subdomain.ts";
-import { saveTemplateDocument } from "../src/lib/website-template-store.ts";
+import * as catalogue from "../src/lib/website-templates.ts";
 import { templateDraft } from "../src/lib/website-templates.ts";
 import { load } from "./fixtures/lifecycle-db.mjs";
+
+const { saveTemplateDocument } = load("src/lib/website-template-store.ts", { "./website-templates": catalogue });
 
 const organizationId = "10000000-0000-4000-8000-000000000001";
 const userId = "10000000-0000-4000-8000-000000000002";

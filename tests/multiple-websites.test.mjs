@@ -17,6 +17,8 @@ async function fixture() {
   );
   await db.exec(readFileSync("migrations/073_multiple_websites.sql", "utf8"));
   await db.exec(readFileSync("migrations/086_professional_subdomains.sql", "utf8"));
+  await db.exec("CREATE TABLE infrastructure_accounts(organization_id uuid,subscription_status text)");
+  await db.exec(readFileSync("migrations/088_website_lifecycle.sql", "utf8"));
   let session = { organizationId: org, userId: user };
   const model = load("src/lib/websites/model.ts", {
     "@/lib/subdomain": subdomains,
@@ -41,6 +43,8 @@ async function fixture() {
       websiteRevision: r.website_revision,
       customDomain: r.custom_domain,
       customDomainVerified: r.custom_domain_verified,
+      websiteDeletedAt: r.website_deleted_at,
+      websitePurgedAt: r.website_purged_at,
     };
   };
   const service = load("src/lib/websites/service.ts", {
@@ -59,6 +63,12 @@ async function fixture() {
       },
     },
   });
+  const lifecycle = load("src/lib/websites/lifecycle.ts", {
+    "server-only": {},
+    "@/lib/custom/service": { query: q },
+    "@/lib/session": { requireSession: async () => session },
+  });
+  const templateStore = load("src/lib/website-template-store.ts", { "./website-templates": templates });
   const sql = (parts, ...p) =>
     q(
       parts.reduce((a, t, i) => a + (i ? "$" + i : "") + t, ""),
@@ -77,6 +87,8 @@ async function fixture() {
     q,
     model,
     service,
+    lifecycle,
+    templateStore,
     pub,
     rateLimit,
     switchOrg: (id) => (session.organizationId = id),
@@ -93,7 +105,7 @@ test("additional sites retain independent documents, primary site and unique add
     const second = await f.service.createWebsite({
       name: "Campaign",
       subdomain: "campaign-site",
-      templateId: "blank-landing",
+      templateId: "law-firm-launch",
     });
     assert.notEqual(id, second);
     assert.equal((await f.service.websiteList()).sites.length, 3);
@@ -414,4 +426,68 @@ test("publishing requires a usable address reserved for the exact organization a
   } finally {
     await f.db.close();
   }
+});
+
+test("deleting a primary site hides its public and booking routes while additional sites and custom-domain reservations survive", async () => {
+  const f = await fixture();
+  try {
+    await f.service.renameWebsite({ siteId: "primary", previousSubdomain: "original", subdomain: "primary-current" });
+    const id = await f.service.createWebsite({ name: "Independent active site", subdomain: "independent-active", templateId: "law-firm" });
+    const document = templates.templateDraft("law-firm", "Independent active site");
+    await f.service.saveWebsite({ id, templateId: "law-firm", document, revision: 0, published: true });
+    assert.ok(await f.pub.getPublicSiteBySubdomain("primary-current"));
+    assert.ok(await f.pub.getPublicSiteBySubdomain("original"));
+    assert.ok(await f.pub.getPublicSiteBySubdomain("independent-active"));
+    await f.lifecycle.deleteWebsite({ siteId: "primary", confirmation: "Original" });
+    for (const slug of ["primary-current", "original"]) {
+      assert.equal(await f.pub.getPublicSiteBySubdomain(slug), null);
+      assert.equal(await f.pub.getOrganizationIdBySubdomain(slug), null);
+    }
+    assert.equal((await f.pub.getPublicSiteBySubdomain("independent-active")).profile.id, id);
+    assert.equal(await f.pub.getOrganizationIdBySubdomain("independent-active"), org);
+    assert.equal(await f.pub.getSubdomainByCustomDomain("original.example.com"), "primary-current");
+    assert.deepEqual((await f.service.websiteList()).sites.map((site) => site.id), [id]);
+    await assert.rejects(f.templateStore.saveTemplateDocument(f.q, {
+      organizationId: org, templateId: "law-firm", document: templates.templateDraft("law-firm", "Original"), revision: 2, published: true,
+    }), /changed in another session/);
+    await assert.rejects(f.service.renameWebsite({ siteId: "primary", previousSubdomain: "primary-current", subdomain: "deleted-renamed" }), /changed|access/);
+    await f.lifecycle.restoreWebsite("primary");
+    assert.equal(await f.pub.getPublicSiteBySubdomain("primary-current"), null);
+    assert.equal(await f.pub.getOrganizationIdBySubdomain("primary-current"), org);
+    assert.equal((await f.lifecycle.websiteLifecycleInfo("primary")).published, false);
+    const restored = (await f.q("SELECT website_revision FROM business_profiles WHERE organization_id=$1", [org]))[0];
+    await f.templateStore.saveTemplateDocument(f.q, { organizationId: org, templateId: "law-firm", document: templates.templateDraft("law-firm", "Original"), revision: restored.website_revision, published: true });
+    assert.ok(await f.pub.getPublicSiteBySubdomain("primary-current"));
+    assert.ok(await f.pub.getPublicSiteBySubdomain("original"));
+  } finally { await f.db.close(); }
+});
+
+test("additional deleted sites and aliases are hidden and cannot be edited or renamed before recovery", async () => {
+  const f = await fixture();
+  try {
+    const id = await f.service.createWebsite({ name: "Temporary campaign", subdomain: "temporary-campaign", templateId: "law-firm" });
+    const document = templates.templateDraft("law-firm", "Temporary campaign");
+    await f.service.saveWebsite({ id, templateId: "law-firm", document, revision: 0, published: true });
+    await f.service.renameWebsite({ siteId: id, previousSubdomain: "temporary-campaign", subdomain: "campaign-current" });
+    assert.equal((await f.pub.getPublicSiteBySubdomain("temporary-campaign")).profile.id, id);
+    await f.lifecycle.deleteWebsite({ siteId: id, confirmation: "Temporary campaign" });
+    for (const slug of ["campaign-current", "temporary-campaign"]) {
+      assert.equal(await f.pub.getPublicSiteBySubdomain(slug), null);
+      assert.equal(await f.pub.getOrganizationIdBySubdomain(slug), null);
+      assert.equal((await f.service.addressCheck(slug)).available, false);
+    }
+    assert.equal(await f.service.loadWebsite(id), null);
+    await assert.rejects(f.service.saveWebsite({ id, templateId: "law-firm", document, revision: 3, published: true }), /changed in another session/);
+    await assert.rejects(f.service.renameWebsite({ siteId: id, previousSubdomain: "campaign-current", subdomain: "deleted-campaign" }), /changed|access/);
+    assert.ok(await f.pub.getPublicSiteBySubdomain("original"));
+    assert.deepEqual((await f.service.websiteList()).sites.map((site) => site.id), ["primary"]);
+    await f.lifecycle.restoreWebsite(id);
+    const restored = await f.service.loadWebsite(id);
+    assert.equal(restored.published, false);
+    assert.deepEqual(restored.document, document);
+    assert.equal(await f.pub.getPublicSiteBySubdomain("campaign-current"), null);
+    await f.service.saveWebsite({ id, templateId: "law-firm", document, revision: restored.revision, published: true });
+    assert.equal((await f.pub.getPublicSiteBySubdomain("campaign-current")).profile.id, id);
+    assert.equal((await f.pub.getPublicSiteBySubdomain("temporary-campaign")).profile.id, id);
+  } finally { await f.db.close(); }
 });

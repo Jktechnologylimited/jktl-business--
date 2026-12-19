@@ -64,6 +64,9 @@ export default function SettingsPage() {
     window.location.search.includes("billing=callback")
       ? "infrastructure"
       : typeof window !== "undefined" &&
+          new URLSearchParams(window.location.search).get("tab") === "infrastructure"
+        ? "infrastructure"
+      : typeof window !== "undefined" &&
           new URLSearchParams(window.location.search).get("tab") === "payments"
         ? "payments"
         : "business",

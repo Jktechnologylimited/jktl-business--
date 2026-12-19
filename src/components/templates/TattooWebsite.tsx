@@ -88,9 +88,6 @@ export function TattooWebsite({
     }
   };
   const socials = (doc.socials || []).filter((s) => safeUrl(s.url));
-  const whatsapp = (b.contact.whatsapp || phone)
-    .replace(/\D/g, "")
-    .replace(/^0(?=\d{10}$)/, "234");
   useEffect(() => {
     if (onNavigate)
       root.current?.ownerDocument.defaultView?.scrollTo({ top: 0 });
@@ -310,15 +307,6 @@ export function TattooWebsite({
       </p>
       {email && <a href={`mailto:${email}`}>{email}</a>}
       {phone && <a href={`tel:${phone}`}>{phone}</a>}
-      {/^\d{7,15}$/.test(whatsapp) && (
-        <a
-          href={`https://wa.me/${whatsapp}`}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Chat on WhatsApp <ArrowUpRight size={14} />
-        </a>
-      )}
       {safeUrl(b.contact.mapUrl) && (
         <a href={b.contact.mapUrl} target="_blank" rel="noopener noreferrer">
           Open map

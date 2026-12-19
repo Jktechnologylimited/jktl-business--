@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Search, X } from "lucide-react";
 import {
-  websiteTemplates,
+  selectableWebsiteTemplates,
   getWebsiteTemplate,
   templateEditorPath,
   templateLoginPath,
@@ -17,7 +17,7 @@ import { TemplateFilterSelect } from "./TemplateFilterSelect";
 // Show different industries/designs together instead of ten editions of the
 // same starter consecutively. Registry records and identifiers stay unchanged.
 const groups = new Map<string, WebsiteTemplate[]>();
-for (const template of websiteTemplates) {
+for (const template of selectableWebsiteTemplates) {
   const key = template.sourceId || template.id;
   groups.set(key, [...(groups.get(key) || []), template]);
 }
@@ -35,7 +35,7 @@ export function TemplateGallery({
 }: {
   insideBusiness?: boolean;
   onSelectTemplate?: (id: string) => void;
-  initialType?: "all" | "website" | "landing" | "blank";
+  initialType?: "all" | "website" | "landing";
 }) {
   const { t } = useLanguage();
   const mode = useBusinessStore((s) => s.mode);
@@ -51,14 +51,14 @@ export function TemplateGallery({
   const CardHeading = Heading === "h1" ? "h2" : "h3";
   const categories = [
     "All industries",
-    ...new Set(websiteTemplates.map((template) => template.category)),
+    ...new Set(selectableWebsiteTemplates.map((template) => template.category)),
   ];
   const industryChoices =
     category === "All industries"
       ? []
       : [
           ...new Set(
-            websiteTemplates
+            selectableWebsiteTemplates
               .filter((template) => template.category === category)
               .map((template) => template.sourceId || template.id),
           ),
@@ -69,10 +69,7 @@ export function TemplateGallery({
     (template) =>
       (category === "All industries" || template.category === category) &&
       (!industry || (template.sourceId || template.id) === industry) &&
-      (type === "all" ||
-        (type === "blank"
-          ? template.kind === "blank"
-          : template.kind === type)) &&
+      (type === "all" || template.kind === type) &&
       `${template.name} ${template.category} ${template.document.brandName}`
         .toLowerCase()
         .includes(search.trim().toLowerCase()),
@@ -114,8 +111,8 @@ export function TemplateGallery({
         </Heading>
         <p>
           <T>
-            Explore website and landing-page designs, plus blank starting
-            points. Find your favourite and make it yours.
+            Explore professional website and landing-page designs.
+            Find your favourite and make it yours.
           </T>
         </p>
       </header>
@@ -132,16 +129,11 @@ export function TemplateGallery({
               { value: "all", label: t("Type") },
               { value: "website", label: t("Websites") },
               { value: "landing", label: t("Landing pages") },
-              { value: "blank", label: t("Blank templates") },
             ]}
             onChange={(selected) => {
               const value = selected as typeof type;
               setType(value);
               setLimit(24);
-              if (value === "blank") {
-                setCategory("All industries");
-                setIndustry("");
-              }
             }}
           />
           <TemplateFilterSelect
@@ -227,9 +219,7 @@ export function TemplateGallery({
               {search.trim()
                 ? "Search results"
                 : category === "All industries"
-                  ? type === "blank"
-                    ? "Blank templates"
-                    : type === "landing"
+                  ? type === "landing"
                       ? "Landing page templates"
                       : type === "website"
                         ? "Website templates"
@@ -335,9 +325,7 @@ export function TemplateGallery({
                 <T>
                   {template.kind === "landing"
                     ? "Landing page"
-                    : template.kind === "blank"
-                      ? "Blank"
-                      : "Website"}
+                    : "Website"}
                 </T>
               </span>
             </div>
@@ -400,9 +388,7 @@ export function TemplateGallery({
                   ? "Includes a full multipage salon website."
                   : info.kind === "landing"
                     ? "A focused landing page for your business."
-                    : info.kind === "blank"
-                      ? "Start with a blank layout and make it your own."
-                      : "A complete, editable website design."}
+                    : "A complete, editable website design."}
               </T>
             </p>
             <p className={styles.dialogNote}>

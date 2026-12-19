@@ -1,3 +1,4 @@
+/* eslint @typescript-eslint/no-require-imports: "off" -- Existing CommonJS browser test harness. */
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
 (async () => {
@@ -128,10 +129,9 @@ const { chromium } = require("playwright");
     await page
       .getByRole("button", { name: "All Templates", exact: true })
       .click();
-    await page
-      .getByRole("combobox", { name: "Filter template type" })
-      .selectOption("blank");
-    assert.equal(await cards.count(), 2);
+    await page.getByRole("combobox", { name: "Filter template type" }).click();
+    assert.equal(await page.getByRole("option", { name: "Blank templates", exact: true }).count(), 0);
+    await page.keyboard.press("Escape");
     await page
       .getByRole("button", { name: "All Templates", exact: true })
       .click();
@@ -318,7 +318,7 @@ const { chromium } = require("playwright");
         );
         assert.equal(
           await signIn.getAttribute("href"),
-          "https://business.jktl.com.ng/login?template=" + id,
+          id.startsWith("blank-") ? "https://business.jktl.com.ng/login" : "https://business.jktl.com.ng/login?template=" + id,
         );
         assert.equal(
           await preview.evaluate(
@@ -492,7 +492,7 @@ const { chromium } = require("playwright");
     console.log(
       "PASS " +
         origin +
-        ": 3-column desktop gallery, source variety, public preview/edit paths, keyboard/touch info, industry/niche/type/search/reset/blank filters, pagination, sticky toolbar and 320/390/412px layouts without overlap or hydration errors.",
+        ": 3-column desktop gallery, source variety, public preview/edit paths, keyboard/touch info, industry/niche/type/search/reset filters and no blank selections, pagination, sticky toolbar and 320/390/412px layouts without overlap or hydration errors.",
     );
   } finally {
     await browser.close();
