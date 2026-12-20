@@ -11,7 +11,8 @@ import {
   sendHolidayTest, setHolidayCampaignState, setHolidayGlobalEnabled,
 } from "@/lib/actions/holiday-actions";
 import {
-  HOLIDAY_DEFAULTS, holidayDate, lagosDate, lagosYear,
+  HOLIDAY_DEFAULTS, canonicalHolidayDate, formatHolidayDate, formatHolidayTimestamp,
+  holidayDate, lagosDate, lagosYear,
   type HolidayCampaign, type HolidayInput,
 } from "@/lib/holidays/model";
 
@@ -27,7 +28,7 @@ const card = "min-w-0 rounded-xl border border-border bg-paper";
 function inputOf(c: Choice): HolidayInput {
   return {
     ...(c.id ? { id: c.id } : {}), occasionKey: c.occasionKey, name: c.name,
-    kind: c.kind, year: c.year, sendDate: c.sendDate, sendTime: c.sendTime,
+    kind: c.kind, year: c.year, sendDate: canonicalHolidayDate(c.sendDate), sendTime: c.sendTime,
     dateVerified: c.dateVerified, subject: c.subject, message: c.message,
     revision: c.revision,
   };
@@ -40,12 +41,10 @@ function seeds(year: number): Choice[] {
   }));
 }
 function choicesFor(data: Data, year: number): Choice[] {
-  const saved = data.campaigns.filter(c => c.year === year);
+  const saved = data.campaigns.filter(c => c.year === year)
+    .map(c => ({ ...c, sendDate: canonicalHolidayDate(c.sendDate) }));
   return [...seeds(year).filter(c => !saved.some(s => s.occasionKey === c.occasionKey)), ...saved]
     .sort((a, b) => (a.sendDate || `${year}-99`).localeCompare(b.sendDate || `${year}-99`) || a.name.localeCompare(b.name));
-}
-function dateLabel(value: string) {
-  return value ? new Intl.DateTimeFormat("en-NG", { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Lagos" }).format(new Date(`${value}T12:00:00+01:00`)) : "Date verification needed";
 }
 function stateLabel(c: Choice) {
   if (!c.id) return "Not configured";
@@ -157,12 +156,12 @@ export function HolidayGreetings({ initial }: { initial: Data }) {
             const next = choicesFor(data, nextYear)[0]; if (next) choose(next);
           }}>{Array.from(new Set([initialYear - 1, initialYear, initialYear + 1, initialYear + 2, ...data.campaigns.map(c => c.year)])).filter(y => y >= 2026).sort((a, b) => a - b).map(y => <option key={y} value={y}>{y}</option>)}</select></label>
         </div>
-        <div className="p-3 xl:hidden"><label className="text-xs font-medium text-ink-muted">Occasion<select aria-label="Occasion" className={field} value={selected?.occasionKey || ""} disabled={pending} onChange={e => { const next = choices.find(c => c.occasionKey === e.target.value); if (next) choose(next, true); }}><option disabled value="">Choose an occasion</option>{choices.map(c => <option key={c.occasionKey} value={c.occasionKey}>{c.name} · {dateLabel(c.sendDate)} · {stateLabel(c)}</option>)}</select></label></div>
+        <div className="p-3 xl:hidden"><label className="text-xs font-medium text-ink-muted">Occasion<select aria-label="Occasion" className={field} value={selected?.occasionKey || ""} disabled={pending} onChange={e => { const next = choices.find(c => c.occasionKey === e.target.value); if (next) choose(next, true); }}><option disabled value="">Choose an occasion</option>{choices.map(c => <option key={c.occasionKey} value={c.occasionKey}>{c.name} · {formatHolidayDate(c.sendDate)} · {stateLabel(c)}</option>)}</select></label></div>
         <div className="hidden divide-y divide-border xl:block">{choices.map(c => {
           const active = selected?.occasionKey === c.occasionKey && selected.year === c.year;
           return <button key={`${c.occasionKey}-${c.year}`} type="button" disabled={pending} aria-current={active ? "true" : undefined} className={`flex min-h-24 w-full items-center gap-3 p-4 text-left transition hover:bg-surface focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-accent ${active ? "bg-primary-soft" : "bg-paper"}`} onClick={() => choose(c, true)}>
             <CalendarDays className={active ? "text-primary" : "text-ink-muted"} size={19} aria-hidden="true" />
-            <span className="min-w-0 flex-1"><span className="block break-words text-sm font-semibold">{c.name}</span><span className="mt-1 block text-xs text-ink-muted">{dateLabel(c.sendDate)}</span><span className={`mt-1.5 inline-block text-xs font-medium ${c.enabled ? "text-success" : c.kind === "verified" && !c.dateVerified ? "text-warning" : "text-ink-muted"}`}>{c.kind === "verified" && !c.dateVerified ? "Verify Nigerian observance" : stateLabel(c)}</span></span><ChevronRight size={16} className="shrink-0 text-ink-muted" aria-hidden="true" />
+            <span className="min-w-0 flex-1"><span className="block break-words text-sm font-semibold">{c.name}</span><span className="mt-1 block text-xs text-ink-muted">{formatHolidayDate(c.sendDate)}</span><span className={`mt-1.5 inline-block text-xs font-medium ${c.enabled ? "text-success" : c.kind === "verified" && !c.dateVerified ? "text-warning" : "text-ink-muted"}`}>{c.kind === "verified" && !c.dateVerified ? "Verify Nigerian observance" : stateLabel(c)}</span></span><ChevronRight size={16} className="shrink-0 text-ink-muted" aria-hidden="true" />
           </button>;
         })}</div>
         <div className="border-t border-border p-3"><button className={`${button} w-full`} disabled={pending || !installed} onClick={() => {
@@ -210,7 +209,7 @@ export function HolidayGreetings({ initial }: { initial: Data }) {
           {needsVerification && <p className="mt-3 text-sm text-warning">Verify and save the Nigerian observance date before approval.</p>}
           {missedWindow && <p className="mt-3 text-sm text-warning">This date’s daily approval window has passed. Choose an upcoming occasion or year; late approval will not send a stale greeting.</p>}
           {!data.enabled && <p className="mt-3 text-sm text-ink-muted">Global automation is off. An approved campaign remains on hold until automation is enabled.</p>}
-          <label className="mt-4 flex items-start gap-3 rounded-lg bg-surface p-3 text-sm leading-6"><input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-primary" checked={confirmation} disabled={pending || approvalBlocked || !installed} onChange={e => setConfirmation(e.target.checked)} /><span>I approve the saved subject, message, eligible audience and {dateLabel(selected.sendDate)} schedule for {selected.name || "this occasion"}, and authorize production sending within that day’s window.</span></label>
+          <label className="mt-4 flex items-start gap-3 rounded-lg bg-surface p-3 text-sm leading-6"><input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-primary" checked={confirmation} disabled={pending || approvalBlocked || !installed} onChange={e => setConfirmation(e.target.checked)} /><span>I approve the saved subject, message, eligible audience and {formatHolidayDate(selected.sendDate)} schedule for {selected.name || "this occasion"}, and authorize production sending within that day’s window.</span></label>
           <div className="mt-4 flex flex-wrap gap-2"><button className={primary} disabled={pending || !installed || approvalBlocked || !confirmation} onClick={() => run(() => changeState("approve"))}><ShieldCheck size={16} aria-hidden="true" />{selected.enabled && selected.status === "APPROVED" ? "Approved & enabled" : "Approve & enable campaign"}</button><button className={button} disabled={pending || !installed || !selected.id || selected.status === "PAUSED" || selected.status === "CANCELLED"} onClick={() => run(() => changeState("pause"))}><Pause size={16} aria-hidden="true" />Pause unsent</button><button className={button} disabled={pending || !installed || !selected.id || selected.status === "CANCELLED"} onClick={() => run(() => changeState("cancel"))}><X size={16} aria-hidden="true" />Cancel unsent</button></div>
           <div className="mt-5 border-t border-border pt-4"><button className={button} disabled={pending || !installed || !selected.id || dirty} onClick={() => run(async () => {
             const result = await sendHolidayTest(selected.id!);
@@ -222,7 +221,7 @@ export function HolidayGreetings({ initial }: { initial: Data }) {
     </div>
     <section className={`${card} overflow-hidden`} aria-label="Past campaign results">
       <div className="border-b border-border p-4 sm:p-5"><h3 className="font-semibold">Recent campaign results</h3><p className="mt-1 text-xs leading-5 text-ink-muted">Latest recorded outcomes across occasions. Recipient addresses are masked. An accepted submission is not proof of inbox delivery.</p></div>
-      {data.recentResults.length === 0 ? <p className="p-5 text-sm text-ink-muted">No holiday email outcomes have been recorded yet.</p> : <ul className="divide-y divide-border">{data.recentResults.map(result => <li key={result.id} className="flex min-w-0 flex-wrap items-start justify-between gap-3 p-4 sm:px-5"><div className="min-w-0"><p className="break-all text-sm font-medium">{result.recipient}</p><p className="mt-1 text-xs text-ink-muted">{data.campaigns.find(c => c.id === result.campaignId)?.name || "Holiday greeting"} · {new Intl.DateTimeFormat("en-NG", { timeZone: "Africa/Lagos", dateStyle: "medium", timeStyle: "short" }).format(new Date(result.updatedAt))} WAT</p>{result.detail && <p className="mt-1 max-w-2xl break-words text-xs leading-5 text-ink-muted">{result.detail}</p>}</div><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${result.state === "ACCEPTED" ? "bg-success-soft text-success" : result.state === "FAILED" || result.state === "UNKNOWN" ? "bg-warning-soft text-warning" : "bg-surface text-ink-muted"}`}>{result.state === "ACCEPTED" ? "Provider accepted" : result.state.charAt(0) + result.state.slice(1).toLowerCase()}</span></li>)}</ul>}
+      {data.recentResults.length === 0 ? <p className="p-5 text-sm text-ink-muted">No holiday email outcomes have been recorded yet.</p> : <ul className="divide-y divide-border">{data.recentResults.map(result => <li key={result.id} className="flex min-w-0 flex-wrap items-start justify-between gap-3 p-4 sm:px-5"><div className="min-w-0"><p className="break-all text-sm font-medium">{result.recipient}</p><p className="mt-1 text-xs text-ink-muted">{data.campaigns.find(c => c.id === result.campaignId)?.name || "Holiday greeting"} · {formatHolidayTimestamp(result.updatedAt)}</p>{result.detail && <p className="mt-1 max-w-2xl break-words text-xs leading-5 text-ink-muted">{result.detail}</p>}</div><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${result.state === "ACCEPTED" ? "bg-success-soft text-success" : result.state === "FAILED" || result.state === "UNKNOWN" ? "bg-warning-soft text-warning" : "bg-surface text-ink-muted"}`}>{result.state === "ACCEPTED" ? "Provider accepted" : result.state.charAt(0) + result.state.slice(1).toLowerCase()}</span></li>)}</ul>}
     </section>
   </section>;
 }

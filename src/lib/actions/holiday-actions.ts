@@ -9,7 +9,7 @@ import { mailLayout } from "@/lib/mail/layout";
 import { mailAddress } from "@/lib/mail/addresses";
 import { holidayEligibility, listHolidayCampaigns, saveHoliday } from "@/lib/holidays/store";
 import { holidayBody } from "@/lib/holidays/render";
-import { parseHolidayInput, type HolidayAdminData, type HolidayPreview } from "@/lib/holidays/model";
+import { parseHolidayInput, serializeHolidayTimestamp, type HolidayAdminData, type HolidayPreview } from "@/lib/holidays/model";
 export type { HolidayAdminData, HolidayPreview } from "@/lib/holidays/model";
 
 const schedule={timezone:'Africa/Lagos',cadence:'Daily at approximately 08:00 WAT',note:'The existing daily cron runs at 07:00 UTC (08:00 WAT). Times are earliest allowed processing times, not exact delivery promises. Only approved holiday-day submissions are allowed; no next-day catch-up. The sweep reserves up to 20 seconds after essential work for at most 25 recipients. Shared provider pacing takes at least 650 ms per additional submission; remaining budget and provider response times can leave recipients queued until the window expires.'};
@@ -26,7 +26,7 @@ export async function getHolidayAdminData(): Promise<HolidayAdminData> {
   const enabled=Boolean((await query("SELECT enabled FROM holiday_greeting_settings WHERE id=true"))[0]?.enabled);
   const rows=await query(`SELECT id,holiday_campaign_id,recipient_email,CASE WHEN suppressed_at IS NOT NULL THEN 'SUPPRESSED' ELSE send_state END state,
   COALESCE(delivered_at,submitted_at,created_at) occurred_at,last_error FROM distribution_program_notices WHERE holiday_campaign_id IS NOT NULL ORDER BY id DESC LIMIT 50`);
-  return {...empty,installed:true,enabled,campaigns,eligibility,recentResults:rows.map(r=>({id:String(r.id),campaignId:String(r.holiday_campaign_id),recipient:String(r.recipient_email).replace(/^(.).*(@.*)$/,'$1***$2'),state:String(r.state),updatedAt:new Date(String(r.occurred_at)).toISOString(),detail:r.last_error?String(r.last_error):undefined})),configurationIssues:[...(!process.env.RESEND_API_KEY?['Resend is not configured; no holiday email can be submitted.']:[]),...(!eligibility.eligible?['No registered business owners have enabled seasonal greetings and passed suppression checks.']:[])]};
+  return {...empty,installed:true,enabled,campaigns,eligibility,recentResults:rows.map(r=>({id:String(r.id),campaignId:String(r.holiday_campaign_id),recipient:String(r.recipient_email).replace(/^(.).*(@.*)$/,'$1***$2'),state:String(r.state),updatedAt:serializeHolidayTimestamp(r.occurred_at),detail:r.last_error?String(r.last_error):undefined})),configurationIssues:[...(!process.env.RESEND_API_KEY?['Resend is not configured; no holiday email can be submitted.']:[]),...(!eligibility.eligible?['No registered business owners have enabled seasonal greetings and passed suppression checks.']:[])]};
 }
 export async function saveHolidayCampaign(raw: unknown) {
   try {

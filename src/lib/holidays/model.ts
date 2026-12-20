@@ -15,6 +15,42 @@ export type HolidayAdminData = {
   recentResults: {id: string; campaignId: string; recipient: string; state: string; updatedAt: string; detail?: string}[];
   schedule: {timezone: string; cadence: string; note: string}; configurationIssues: string[];
 };
+
+const calendarDatePattern = /^\d{4}-\d{2}-\d{2}$/;
+const timestampPattern = /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,9})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/;
+
+/** A PostgreSQL DATE is a calendar value, not an instant to shift into Lagos.
+ * Queries return DATE::text. The Date fallback follows pg's DATE parser, which
+ * constructs a Date at local midnight from the original year/month/day. */
+export function canonicalHolidayDate(value: unknown): string {
+  let date: string;
+  if (value instanceof Date) {
+    if (!Number.isFinite(value.getTime())) return "";
+    date = `${String(value.getFullYear()).padStart(4, "0")}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
+  } else if (typeof value === "string") {
+    if (!calendarDatePattern.test(value) && (!timestampPattern.test(value) || !Number.isFinite(Date.parse(value)))) return "";
+    date = value.slice(0, 10);
+  } else return "";
+  if (!calendarDatePattern.test(date) || date.startsWith("0000")) return "";
+  const parsed = new Date(`${date}T12:00:00Z`);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date ? date : "";
+}
+
+/** History timestamps are instants; unlike DATE values they are shown in WAT. */
+export function serializeHolidayTimestamp(value: unknown): string {
+  if (value instanceof Date) return Number.isFinite(value.getTime()) ? value.toISOString() : "";
+  if (typeof value !== "string" || !timestampPattern.test(value) || !canonicalHolidayDate(value)) return "";
+  const parsed = new Date(value);
+  return Number.isFinite(parsed.getTime()) ? parsed.toISOString() : "";
+}
+export function formatHolidayDate(value: unknown): string {
+  const date = canonicalHolidayDate(value);
+  return date ? new Intl.DateTimeFormat("en-NG", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${date}T12:00:00Z`)) : "Date not confirmed";
+}
+export function formatHolidayTimestamp(value: unknown): string {
+  const timestamp = serializeHolidayTimestamp(value);
+  return timestamp ? new Intl.DateTimeFormat("en-NG", { timeZone: "Africa/Lagos", dateStyle: "medium", timeStyle: "short" }).format(new Date(timestamp)) + " WAT" : "Date unavailable";
+}
 export const HOLIDAY_DEFAULTS: Array<Pick<HolidayCampaign,"occasionKey"|"name"|"kind"|"subject"|"message">> = [
   { occasionKey:"new-year",name:"New Year's Day",kind:"fixed",subject:"Happy New Year from JKTL Business!",message:"Hello {{businessName}},\n\nHappy New Year! Thank you for being part of JKTL Business. We wish you and your business a year of progress, new opportunities and lasting success.\n\nWarm regards," },
   { occasionKey:"christmas",name:"Christmas Day",kind:"fixed",subject:"Season's greetings from JKTL Business!",message:"Hello {{businessName}},\n\nTo everyone celebrating Christmas, we wish you a joyful celebration. Thank you for being part of JKTL Business. We appreciate the opportunity to support your business.\n\nWarm wishes," },

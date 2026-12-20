@@ -1,5 +1,6 @@
 import type { Query } from "@/lib/domains/model";
 import type { HolidayCampaign, HolidayEligibility, HolidayInput } from "./model";
+import { canonicalHolidayDate } from "./model";
 /** Account owners only. Prospect records are consulted only for opt-outs. */
 export const HOLIDAY_OWNERS = `WITH owners AS (
  SELECT lower(trim(u.email)) email,o.name business_name,
@@ -24,10 +25,10 @@ export async function holidayEligibility(q: Query): Promise<HolidayEligibility> 
   return {eligible:Number(r?.eligible||0),notOptedIn:Number(r?.not_opted_in||0),suppressed:Number(r?.suppressed||0),ineligible:Number(r?.ineligible||0),deduplicated:Number(r?.deduplicated||0)};
 }
 export function campaignRow(r: Record<string,unknown>, eligible=0): HolidayCampaign {
-  return {id:String(r.id),occasionKey:String(r.occasion_key),name:String(r.name),kind:r.kind as HolidayCampaign['kind'],year:Number(r.calendar_year),sendDate:r.send_date?String(r.send_date).slice(0,10):'',sendTime:String(r.send_time).slice(0,5),dateVerified:Boolean(r.date_verified),subject:String(r.subject),message:String(r.message),enabled:Boolean(r.enabled),status:r.status as HolidayCampaign['status'],revision:Number(r.revision),counts:{eligible,queued:Number(r.queued||0),accepted:Number(r.accepted||0),failed:Number(r.failed||0),unknown:Number(r.unknown||0),suppressed:Number(r.suppressed||0)}};
+  return {id:String(r.id),occasionKey:String(r.occasion_key),name:String(r.name),kind:r.kind as HolidayCampaign['kind'],year:Number(r.calendar_year),sendDate:canonicalHolidayDate(Object.prototype.hasOwnProperty.call(r,'canonical_send_date')?r.canonical_send_date:r.send_date),sendTime:String(r.send_time).slice(0,5),dateVerified:Boolean(r.date_verified),subject:String(r.subject),message:String(r.message),enabled:Boolean(r.enabled),status:r.status as HolidayCampaign['status'],revision:Number(r.revision),counts:{eligible,queued:Number(r.queued||0),accepted:Number(r.accepted||0),failed:Number(r.failed||0),unknown:Number(r.unknown||0),suppressed:Number(r.suppressed||0)}};
 }
 export async function listHolidayCampaigns(q: Query, eligible=0) {
-  const rows=await q(`SELECT c.*,counts.* FROM holiday_campaigns c LEFT JOIN LATERAL (
+  const rows=await q(`SELECT c.*,c.send_date::text AS canonical_send_date,counts.* FROM holiday_campaigns c LEFT JOIN LATERAL (
   SELECT count(*) FILTER(WHERE suppressed_at IS NULL AND send_state IN('QUEUED','SUBMITTING'))::int queued,
   count(*) FILTER(WHERE send_state='ACCEPTED')::int accepted,
   count(*) FILTER(WHERE suppressed_at IS NULL AND send_state='FAILED')::int failed,

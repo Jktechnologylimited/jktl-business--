@@ -14,6 +14,21 @@ const empty={eligible:12,queued:0,accepted:0,failed:0,unknown:0,suppressed:0};
 const christmas={id:'11111111-1111-4111-8111-111111111111',occasionKey:'christmas',name:'Christmas Day',kind:'fixed',year:2026,sendDate:'2026-12-25',sendTime:'08:00',dateVerified:true,subject:'Season’s greetings from JKTL Business!',message:'Hello {{businessName}},\\n\\nWe wish you a joyful celebration.\\n\\nWarm wishes,',enabled:false,status:'DRAFT',revision:1,counts:{...empty}};
 const eid={...christmas,id:'22222222-2222-4222-8222-222222222222',occasionKey:'eid-al-fitr',name:'Eid al-Fitr',kind:'verified',sendDate:'',dateVerified:false,subject:'Eid al-Fitr greetings from JKTL Business!'};
 const data={installed:true,enabled:false,authorizedAdminEmail:'communications@example.test',campaigns:[christmas,eid],schedule:{timezone:'Africa/Lagos',cadence:'Daily at 08:00 WAT',note:'Same-day queue only.'},configurationIssues:[],eligibility:{eligible:12,notOptedIn:40,suppressed:3,ineligible:2,deduplicated:4},recentResults:[{id:'history-1',campaignId:christmas.id,recipient:'o***@example.test',state:'ACCEPTED',updatedAt:'2026-01-01T07:10:00Z'},{id:'history-2',campaignId:christmas.id,recipient:'f***@example.test',state:'UNKNOWN',updatedAt:'2026-01-01T07:12:00Z',detail:'Provider response needs review before retry.'}]};
+if(new URLSearchParams(location.search).has('stored-dates')){
+  christmas.sendDate=new Date(2026,11,25);
+  eid.sendDate=null;
+  data.campaigns.push(
+    {...christmas,id:'33333333-3333-4333-8333-333333333333',occasionKey:'iso-date',name:'ISO Date Occasion',kind:'custom',sendDate:'2026-10-01T00:00:00.000Z'},
+    {...christmas,id:'44444444-4444-4444-8444-444444444444',occasionKey:'malformed-date',name:'Malformed Date Occasion',kind:'custom',sendDate:'not-a-date'},
+    {...christmas,id:'55555555-5555-4555-8555-555555555555',occasionKey:'impossible-date',name:'Impossible Date Occasion',kind:'custom',sendDate:'2026-02-30'}
+  );
+  data.recentResults.push(
+    {...data.recentResults[0],id:'history-null',recipient:'n***@example.test',updatedAt:null},
+    {...data.recentResults[0],id:'history-malformed',recipient:'m***@example.test',updatedAt:'not-a-timestamp'},
+    {...data.recentResults[0],id:'history-invalid-date',recipient:'i***@example.test',updatedAt:new Date(NaN)}
+  );
+}
+if(new URLSearchParams(location.search).has('empty')){data.campaigns=[];data.recentResults=[];}
 if(new URLSearchParams(location.search).has('missing')){data.installed=false;data.configurationIssues=['Install migration 093 before using holiday greetings.'];}
 if(new URLSearchParams(location.search).has('unconfigured')){data.configurationIssues=['Configure an authorized Reply-To mailbox.'];}
 export async function getHolidayAdminData(){return structuredClone(data)}
@@ -40,8 +55,15 @@ async function run() {
     browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium", args: ["--no-sandbox"] });
     const base = "http://127.0.0.1:" + server.address().port;
     for (const width of [1440, 390, 320]) {
-      const page = await browser.newPage({ viewport: { width, height: 1000 } }), errors = [], unexpected = [];
-      await page.addInitScript(() => { const RealDate = Date; window.Date = class extends RealDate { constructor(...args) { super(...(args.length ? args : ["2026-06-01T06:00:00.000Z"])); } static now() { return new RealDate("2026-06-01T06:00:00.000Z").getTime(); } }; });
+      const timezoneId = { 1440: "Africa/Lagos", 390: "America/Los_Angeles", 320: "Asia/Tokyo" }[width];
+      const page = await browser.newPage({ viewport: { width, height: 1000 }, timezoneId }), errors = [], unexpected = [];
+      await page.addInitScript(() => {
+        const RealDate = Date, fixed = "2026-06-01T06:00:00.000Z";
+        window.Date = new Proxy(RealDate, {
+          construct(Target, args) { return Reflect.construct(Target, args.length ? args : [fixed]); },
+          get(Target, key) { return key === "now" ? () => new RealDate(fixed).getTime() : Reflect.get(Target, key); },
+        });
+      });
       page.on("pageerror", error => errors.push(error.message));
       await page.route("**/*", route => { if (new URL(route.request().url()).origin !== base) { unexpected.push(route.request().url()); route.abort(); } else route.continue(); });
       const noOverflow = async label => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), label + " overflow at " + width);
@@ -118,6 +140,35 @@ async function run() {
       assert.ok(await approve.isDisabled());
       await page.getByLabel("Calendar year", { exact: true }).fill("2027");
       assert.equal(await page.getByLabel("Scheduled date", { exact: false }).inputValue(), "2027-01-01");
+      await page.goto(base + "/?stored-dates");
+      await page.getByRole("heading", { name: "Holiday greetings", exact: true }).waitFor();
+      for (const [key, name, date] of [
+        ["christmas", "Christmas Day", "2026-12-25"],
+        ["iso-date", "ISO Date Occasion", "2026-10-01"],
+        ["eid-al-fitr", "^Eid al-Fitr", ""],
+        ["malformed-date", "Malformed Date Occasion", ""],
+        ["impossible-date", "Impossible Date Occasion", ""],
+      ]) {
+        await selectOccasion(key, name);
+        assert.equal(await page.getByLabel("Scheduled date", { exact: false }).inputValue(), date, name + " calendar input in " + timezoneId);
+        const occasion = width >= 1280 ? page.getByRole("button", { name: new RegExp(name) }) : page.getByLabel("Occasion", { exact: true }).locator(`option[value="${key}"]`);
+        assert.match(await occasion.textContent(), date ? new RegExp(key === "christmas" ? "25 Dec 2026" : "1 Oct 2026") : /Date not confirmed/);
+        if (!date) assert.equal(await page.getByRole("checkbox", { name: /I approve the saved subject.*Date not confirmed/ }).count(), 1, "Approval summary uses the safe date label");
+      }
+      const pastResults = page.locator('section[aria-label="Past campaign results"]');
+      assert.equal(await pastResults.getByText(/Date unavailable$/).count(), 3, "Invalid result timestamps have a safe fallback");
+      assert.equal(await pastResults.getByText(/WAT$/).count(), 2, "Valid result timestamps retain Lagos labels");
+      assert.deepEqual(await calls(), [], "Reading persisted date fixtures must not mutate or send");
+      await noOverflow("Persisted date variants");
+      await page.screenshot({ path: path.join(dir, `stored-dates-${width}.png`), fullPage: true });
+      await page.goto(base + "/?empty");
+      await page.getByRole("heading", { name: "Holiday greetings", exact: true }).waitFor();
+      await selectOccasion("christmas", "Christmas Day");
+      assert.equal(await page.getByLabel("Scheduled date", { exact: false }).inputValue(), "2026-12-25", "An empty database keeps the built-in date seeds");
+      assert.ok(await page.getByRole("button", { name: "Approve & enable campaign", exact: true }).isDisabled());
+      await page.getByText("No holiday email outcomes have been recorded yet.", { exact: true }).waitFor();
+      assert.deepEqual(await calls(), [], "An empty saved-campaign list must not mutate or send");
+      await noOverflow("Empty saved campaigns");
       await page.goto(base + "/?missing");
       await page.getByRole("alert").filter({ hasText: "Holiday greetings are unavailable" }).waitFor();
       assert.ok(await page.getByRole("button", { name: "Save draft", exact: true }).isDisabled());
@@ -128,7 +179,7 @@ async function run() {
       assert.ok(await page.getByRole("checkbox", { name: /I approve the saved subject/ }).isDisabled());
       await noOverflow("Unconfigured state");
       assert.deepEqual(errors, [], "Browser errors"); assert.deepEqual(unexpected, [], "External network calls");
-      results.push({ width, passed: true, overflow: false, checks: "draft editing, stale error/retry, desktop/mobile/text previews, eligibility, explicit approval, global switch, pause/cancel, admin-only test, Eid verification, custom occasion, fixed-year calculation, expired/missing/configuration guards", browserErrors: errors, externalRequests: unexpected });
+      results.push({ width, timezoneId, passed: true, overflow: false, checks: "draft editing, stale error/retry, desktop/mobile/text previews, eligibility, explicit approval, global switch, pause/cancel, admin-only test, Eid verification, custom occasion, fixed-year calculation, Date/ISO/null/malformed persisted dates and result timestamps, empty campaigns, expired/missing/configuration guards", browserErrors: errors, externalRequests: unexpected });
       console.log(JSON.stringify(results.at(-1))); await page.close();
     }
     fs.writeFileSync(path.join(dir, "results.json"), JSON.stringify({ passed: true, results }, null, 2));

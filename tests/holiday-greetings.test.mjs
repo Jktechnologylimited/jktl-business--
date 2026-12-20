@@ -14,7 +14,7 @@ function load(file,deps={}) {
   return m.exports;
 }
 const layout=load('../src/lib/mail/layout.ts',{'./addresses':addresses});
-const store=load('../src/lib/holidays/store.ts');
+const store=load('../src/lib/holidays/store.ts',{'./model':model});
 const render=load('../src/lib/holidays/render.ts',{'@/lib/mail/layout':layout});
 const delivery=load('../src/lib/holidays/delivery.ts',{'server-only':{},'@/lib/admin-permissions':permissions,'@/lib/mail/composed-delivery':{paceSubmission:async()=>{}},'./store':store,'./render':render});
 async function fixture() {
