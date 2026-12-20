@@ -462,6 +462,23 @@ export async function runDailySweep(budgetMs = DEFAULT_BUDGET_MS): Promise<Daily
     return `${built} site(s) built this run (${batches} batch(es)); job still running`;
   });
 
+  await step("image-upload-cleanup", async () => {
+    const { cleanupWebsiteMediaReservations } = await import("@/lib/website-media/service");
+    const { cleanupLegacyImageReservations } = await import("@/lib/blob");
+    const website = await cleanupWebsiteMediaReservations(5);
+    if (remaining() <= 5_000) return JSON.stringify({ website, legacy: "deferred" });
+    const legacy = await cleanupLegacyImageReservations(5);
+    return JSON.stringify({ website, legacy });
+  });
+
+  // Optional greetings run after collection, renewals and essential work. The
+  // shared outbox owns delivery; no new scheduler or duplicate sender exists.
+  await step("holiday-greetings", async () => {
+    const { runHolidayGreetings } = await import("@/lib/holidays/service");
+    const result = await runHolidayGreetings(Math.max(0, Math.min(20_000, remaining() - 2_000)), 25);
+    return JSON.stringify(result);
+  });
+
   const finishedAt = new Date();
   return {
     startedAt: startedAt.toISOString(),

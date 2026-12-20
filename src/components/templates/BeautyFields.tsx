@@ -1,4 +1,5 @@
 "use client";
+import { ImageUploadField, withWebsiteImage } from "@/components/website/image-upload-field";
 import type {
   WebsiteDocument,
   BeautyContent,
@@ -51,6 +52,10 @@ export function BeautyFields({
       )}
     </label>
   );
+  const photograph = (label: string, src: string, change: (url: string) => WebsiteDocument) => (
+    <ImageUploadField key={label} label={label} value={src} alt={value.imageMetadata?.[src]?.alt || ""}
+      onChange={(url, alt) => onChange(withWebsiteImage(value, change(url), url, alt))} />
+  );
   const offer = (index: number, change: Partial<WebsiteOffering>) =>
     onChange({
       ...value,
@@ -81,12 +86,7 @@ export function BeautyFields({
         and testimonials. Keep this on until you replace the sample information
         with your own.
       </label>
-      {text(
-        "About page photograph",
-        b.aboutImage,
-        (v) => update({ aboutImage: v }),
-        2000,
-      )}
+      {photograph("About page photograph", b.aboutImage, url => ({ ...value, beauty: { ...b, aboutImage: url } }))}
       {text(
         "Care & service principles — one point per line",
         b.philosophy.join("\n"),
@@ -145,8 +145,8 @@ export function BeautyFields({
       {b.stylists.map((s, i) => (
         <fieldset key={i} className="space-y-3 border-t border-border pt-3">
           <legend className="text-xs">Stylist {i + 1}</legend>
-          {(["name", "role", "bio", "image"] as const).map((key) =>
-            text(
+          {(["name", "role", "bio", "image"] as const).map((key) => key === "image" ?
+            photograph("Stylist photograph", s.image, url => ({ ...value, beauty: { ...b, stylists: b.stylists.map((stylist, n) => n === i ? { ...stylist, image: url } : stylist) } })) : text(
               "Stylist " + key,
               s[key],
               (v) =>
@@ -155,7 +155,7 @@ export function BeautyFields({
                     n === i ? { ...a, [key]: v } : a,
                   ),
                 }),
-              key === "image" ? 2000 : key === "bio" ? 1200 : 100,
+              key === "bio" ? 1200 : 100,
             ),
           )}
           <button
@@ -210,8 +210,8 @@ export function BeautyFields({
               "image",
               "preparation",
             ] as const
-          ).map((key) =>
-            text(
+          ).map((key) => key === "image" ?
+            photograph("Service photograph", s.image || "", url => ({ ...value, offerings: value.offerings.map((offering, n) => n === i ? { ...offering, image: url } : offering) })) : text(
               (
                 {
                   slug: "Page address (lowercase words with hyphens)",
@@ -224,9 +224,7 @@ export function BeautyFields({
               )[key],
               s[key] || "",
               (v) => offer(i, { [key]: v }),
-              key === "image"
-                ? 2000
-                : key === "preparation"
+              key === "preparation"
                   ? 1200
                   : key === "price"
                     ? 120
@@ -281,8 +279,8 @@ export function BeautyFields({
               </legend>
               {(
                 ["city", "studio", "dates", "description", "image"] as const
-              ).map((key) =>
-                text(
+              ).map((key) => key === "image" ?
+                photograph("Guest visit photograph", guest.image, url => ({ ...value, beauty: { ...b, guestSpots: (b.guestSpots || []).map((spot, n) => n === i ? { ...spot, image: url } : spot) } })) : text(
                   {
                     city: "City",
                     studio: "Studio or venue",
@@ -297,9 +295,7 @@ export function BeautyFields({
                         n === i ? { ...g, [key]: v } : g,
                       ),
                     }),
-                  key === "image"
-                    ? 2000
-                    : key === "description"
+                  key === "description"
                       ? 800
                       : key === "dates"
                         ? 160
@@ -380,11 +376,11 @@ export function BeautyFields({
                 "rightLabel",
                 "caption",
               ] as const
-            ).map((key) =>
-              text(
+            ).map((key) => key === "leftImage" || key === "rightImage" ?
+              photograph(key === "leftImage" ? "First photograph" : "Second photograph", b.comparison![key], url => ({ ...value, beauty: { ...b, comparison: { ...b.comparison!, [key]: url } } })) : text(
                 {
-                  leftImage: "First photograph URL",
-                  rightImage: "Second photograph URL",
+                  leftImage: "First photograph",
+                  rightImage: "Second photograph",
                   leftLabel: "First photograph label",
                   rightLabel: "Second photograph label",
                   caption: "Comparison description",

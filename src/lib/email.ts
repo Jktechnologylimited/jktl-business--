@@ -138,8 +138,10 @@ async function send(
   let submitted = false;
   try {
     const rendered = await brandEmail(to, subject, html, text, context);
-    if (!rendered.permitted)
+    if (!rendered.permitted) {
+      await recordMailAttempt({key,to,subject,category:context.category||'service',state:'SUPPRESSED',errorCode:'OPTIONAL_PREFERENCES'});
       return { ok: false, error: "Marketing preferences prevent this send." };
+    }
     const provider = getResend();
     submitted = true;
     const { error, data } = await provider.emails.send(
@@ -150,7 +152,7 @@ async function send(
           : {}),
         to,
         subject,
-        ...(context.category === "marketing" && rendered.preferencesUrl
+        ...((context.category === "marketing" || context.category === "seasonal") && rendered.preferencesUrl
           ? {
               headers: {
                 "List-Unsubscribe": "<" + rendered.preferencesUrl + ">",
@@ -1038,7 +1040,7 @@ export async function sendAdminComposedEmail(p: {
   subject: string;
   bodyHtml: string;
   text: string;
-  category: "marketing" | "service";
+  category: "marketing" | "service" | "seasonal";
   replyTo?: string;
   key: string;
 }) {
@@ -1049,6 +1051,7 @@ export async function sendAdminComposedEmail(p: {
     p.text,
     {
       category: p.category,
+      suppressPromotions: p.category === "seasonal",
       replyTo: p.replyTo,
     },
     p.key,

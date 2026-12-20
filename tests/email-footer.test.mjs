@@ -240,7 +240,7 @@ test("the final provider payload includes one shared invitation footer and reada
       assert.doesNotMatch(sent.html, /Explore More from JKTL/);
     }
     for (const category of layout.MAIL_CATEGORIES.filter(
-      (c) => c !== "security" && c !== "marketing",
+      (c) => c !== "security" && c !== "marketing" && c !== "seasonal",
     )) {
       await email.sendPartnerNoticeEmail({
         to: "footer@example.test",

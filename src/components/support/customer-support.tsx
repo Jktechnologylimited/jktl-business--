@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import { PROJECT_CATEGORY_LABELS } from "@/lib/custom/contracts";
 import * as support from "@/lib/actions/support-actions";
-import * as reviews from "@/lib/actions/review-actions";
+import { FeedbackForm } from "./feedback-form";
 import { HELP_GUIDES } from "@/lib/support/knowledge";
 import { useBusinessStore } from "@/lib/store";
 import { BookOpen, MessageSquare, Plus, Sparkles } from "lucide-react";
@@ -38,14 +38,9 @@ export function CustomerSupport() {
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
-    [scopes, setScopes] = useState<string[]>([]),
-    [history, setHistory] = useState<Row[]>([]),
-    [rating, setRating] = useState(0),
-    [quote, setQuote] = useState(""),
-    [name, setName] = useState(""),
-    [consent, setConsent] = useState(false);
+    [scopes, setScopes] = useState<string[]>([]);
   const refresh = useCallback(
-    async (includeReviews = true) => {
+    async () => {
       if (mode !== "live") return;
       const version = ++refreshVersion.current;
       try {
@@ -62,12 +57,6 @@ export function CustomerSupport() {
               Array.isArray(d.case.consent_scopes) ? d.case.consent_scopes : [],
             );
         }
-        if (includeReviews) {
-          try {
-            const result = await reviews.reviewHomeAction();
-            if (version === refreshVersion.current) setHistory(result.reviews);
-          } catch {}
-        }
       } catch {
         if (version !== refreshVersion.current) return;
         setError("Could not load support. Check your sign-in and connection.");
@@ -78,12 +67,7 @@ export function CustomerSupport() {
     [caseId, mode],
   );
   useEffect(() => {
-    let initial = true;
-    const stop = startVisiblePolling(() => {
-      const includeReviews = initial;
-      initial = false;
-      return refresh(includeReviews);
-    }, 30000);
+    const stop = startVisiblePolling(refresh, 30000);
     return () => {
       stop();
       refreshVersion.current++;
@@ -488,114 +472,7 @@ export function CustomerSupport() {
           )}
         </div>
       </div>
-      <section
-        id="feedback"
-        className="rounded-2xl border border-border bg-paper p-5"
-      >
-        <h2 className="text-2xl font-semibold">Your experience with JKTL</h2>
-        <p className="my-3 text-sm leading-7 text-ink-muted">
-          All ratings are welcome. A positive rating is never required for
-          support. Only the business owner can submit or withdraw a review.
-        </p>
-        <form
-          className="space-y-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void run(async () => {
-              const result = await reviews.submitBusinessReviewAction({
-                rating,
-                quote,
-                displayName: name,
-                publicConsent: consent,
-              });
-              if (!result.ok) throw Error(result.error);
-              setQuote("");
-              setNotice("Feedback saved. Thank you.");
-            });
-          }}
-        >
-          <label className="block text-sm">
-            Rating
-            <select
-              className="ml-3 rounded-lg border border-border-strong bg-paper p-2"
-              value={rating}
-              onChange={(e) => setRating(Number(e.target.value))}
-            >
-              <option value={0} disabled>
-                Choose a rating
-              </option>
-              {[5, 4, 3, 2, 1].map((n) => (
-                <option key={n} value={n}>
-                  {n} / 5
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block text-sm">
-            Display name
-            <input
-              required
-              minLength={2}
-              maxLength={100}
-              className="mt-2 w-full rounded-xl border border-border-strong bg-paper p-3"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </label>
-          <label className="block text-sm">
-            Your feedback
-            <textarea
-              required
-              minLength={20}
-              maxLength={1500}
-              className="mt-2 min-h-28 w-full rounded-xl border border-border-strong bg-paper p-3"
-              value={quote}
-              onChange={(e) => setQuote(e.target.value)}
-            />
-          </label>
-          <label className="flex items-start gap-3 text-sm leading-6">
-            <input
-              type="checkbox"
-              checked={consent}
-              onChange={(e) => setConsent(e.target.checked)}
-            />
-            I allow JKTL to publish this exact review, rating, display name and
-            business name on its main site. This is optional; I can withdraw
-            permission here.
-          </label>
-          <button
-            disabled={busy}
-            className="rounded-xl bg-primary px-5 py-3 text-on-primary"
-          >
-            Save feedback
-          </button>
-        </form>
-        <div className="mt-6 space-y-3">
-          {history.map((r) => (
-            <article
-              className="rounded-xl bg-surface p-4 text-sm"
-              key={String(r.id)}
-            >
-              <p>
-                {String(r.rating)} / 5 · {String(r.status)}
-              </p>
-              <p className="my-3">{String(r.quote)}</p>
-              {r.status !== "WITHDRAWN" && (
-                <button
-                  className="text-primary underline"
-                  onClick={() =>
-                    void run(() =>
-                      reviews.withdrawBusinessReviewAction(String(r.id)),
-                    )
-                  }
-                >
-                  Withdraw this review
-                </button>
-              )}
-            </article>
-          ))}
-        </div>
-      </section>
+      <FeedbackForm />
     </section>
   );
 }

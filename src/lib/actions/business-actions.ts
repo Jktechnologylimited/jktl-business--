@@ -2,7 +2,7 @@
 
 import { getBusinessProfile, updateBusinessProfile, updateWebsiteSettings } from "@/lib/db/organizations";
 import { requireSession } from "@/lib/session";
-import { persistImage, releaseImage, StorageQuotaError } from "@/lib/blob";
+import { persistImage, releaseImage, StorageUploadError } from "@/lib/blob";
 import { websiteAccount } from "@/lib/websites/service";
 import { revalidatePath } from "next/cache";
 import type { ActionResult } from "./types";
@@ -62,7 +62,7 @@ export async function updateWebsiteSettingsAction(input: WebsiteSettingsInput): 
     // nothing extra per business (one shared wildcard cert, one shared
     // deployment), so there's no subscription check here. The logo upload
     // just below is where the real gate is: storage past the free quota
-    // needs a subscription (see StorageQuotaError below), same as a 2nd+
+    // needs a subscription (see StorageUploadError below), same as a 2nd+
     // team seat does in `addMemberAction`.
     const logoUrl = (await persistImage(input.logoUrl, "logos", organizationId)) ?? null;
     const coverPhotoUrl = (await persistImage(input.coverPhotoUrl, "covers", organizationId)) ?? null;
@@ -89,7 +89,7 @@ export async function updateWebsiteSettingsAction(input: WebsiteSettingsInput): 
     if (profile.subdomain) revalidatePath(`/sites/${profile.subdomain}`, "layout");
     return { ok: true, data: profile };
   } catch (err) {
-    if (err instanceof StorageQuotaError) return { ok: false, error: err.message };
+    if (err instanceof StorageUploadError) return { ok: false, error: err.message };
     console.error(err);
     return { ok: false, error: "Couldn't save your website settings." };
   }

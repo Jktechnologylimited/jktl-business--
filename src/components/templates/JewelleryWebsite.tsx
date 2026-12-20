@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import {
+  websiteImageAlt,
   beautyServiceSlug,
   jewelleryCategories,
   templateLoginPath,
@@ -108,10 +109,10 @@ export function JewelleryWebsite({
     if (onNavigate)
       root.current?.ownerDocument.defaultView?.scrollTo({ top: 0 });
   }, [pagePath, onNavigate]);
-  const photo = (src: string, alt: string, eager = false) => (
+  const photo = (src: string, alt: string, eager = false) => src ? (
     <img
       src={src}
-      alt={alt}
+      alt={websiteImageAlt(doc, src, alt)}
       loading={eager ? "eager" : "lazy"}
       decoding="async"
       onError={(e) => {
@@ -121,7 +122,7 @@ export function JewelleryWebsite({
         }
       }}
     />
-  );
+  ) : null;
   const link = (p: string, label: ReactNode, cls?: string) => (
     <a
       key={p}
@@ -157,7 +158,7 @@ export function JewelleryWebsite({
             "pieces/" + beautyServiceSlug(item, index),
             <>
               <div className={styles.productPhoto}>
-                {photo(item.image || doc.heroImage, item.title)}
+                {photo(item.image ?? doc.heroImage, item.title)}
                 <span>
                   Discover <ArrowUpRight size={14} />
                 </span>
@@ -227,7 +228,7 @@ export function JewelleryWebsite({
         {link(
           "",
           doc.logoUrl ? (
-            <img src={doc.logoUrl} alt={doc.brandName} />
+            <img src={doc.logoUrl} alt={websiteImageAlt(doc, doc.logoUrl, doc.brandName)} />
           ) : (
             doc.brandName
           ),
@@ -322,7 +323,7 @@ export function JewelleryWebsite({
                     {link(
                       "shop/" + c.slug,
                       <>
-                        <div>{photo(item?.image || doc.heroImage, c.name)}</div>
+                        <div>{photo(item?.image ?? doc.heroImage, c.name)}</div>
                         <h3>
                           {c.name}
                           <ArrowUpRight size={17} />
@@ -345,7 +346,7 @@ export function JewelleryWebsite({
             </section>
             <section className={styles.campaign}>
               {photo(
-                doc.aboutImage || doc.heroImage,
+                doc.aboutImage ?? doc.heroImage,
                 "Jewellery editorial portrait with statement earrings",
               )}
               <div>
@@ -375,7 +376,7 @@ export function JewelleryWebsite({
                 )}
               </div>
               {photo(
-                doc.gallery[0]?.src || doc.heroImage,
+                doc.gallery[0]?.src ?? doc.heroImage,
                 doc.gallery[0]?.alt || doc.brandName,
               )}
             </section>
@@ -424,7 +425,7 @@ export function JewelleryWebsite({
         )}
         {product && (
           <section className={styles.detail}>
-            {photo(product.image || doc.heroImage, product.title, true)}
+            {photo(product.image ?? doc.heroImage, product.title, true)}
             <div>
               <span className={styles.eyebrow}>
                 {product.category || "The collection"}
@@ -456,7 +457,7 @@ export function JewelleryWebsite({
           <section className={styles.story}>
             <div>
               {photo(
-                doc.aboutImage || doc.heroImage,
+                doc.aboutImage ?? doc.heroImage,
                 "Portrait from the boutique’s jewellery inspiration edit",
               )}
             </div>

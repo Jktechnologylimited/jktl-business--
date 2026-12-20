@@ -1,4 +1,5 @@
 "use client";
+import { ImageUploadField, withWebsiteImage } from "@/components/website/image-upload-field";
 import { BeautyFields } from "@/components/templates/BeautyFields";
 import { templateDraft, personalizeWebsiteDocument, type WebsiteDocument } from "@/lib/website-templates";
 import { WebsiteContactFields } from "@/components/templates/WebsiteContactFields";
@@ -20,8 +21,8 @@ export function WebsiteFields({
     ["headline", "Home headline"],
     ["intro", "Home introduction"],
     ["ctaLabel", "Button label"],
-    ["logoUrl", "Logo image URL"],
-    ["heroImage", "Hero image URL"],
+    ["logoUrl", "Business logo"],
+    ["heroImage", "Hero photograph"],
     ["aboutTitle", "About heading"],
     ["aboutText", "About description"],
     ["offeringsTitle", "Services heading"],
@@ -54,7 +55,10 @@ export function WebsiteFields({
         </div>
       )}
       {!value.beauty && manageIdentity && <WebsiteContactFields value={value} onChange={onChange} />}
-      {fields.filter(([key]) => manageIdentity || (key !== "brandName" && key !== "logoUrl")).map(([key, label]) => (
+      {fields.filter(([key]) => manageIdentity || (key !== "brandName" && key !== "logoUrl")).map(([key, label]) => key === "logoUrl" || key === "heroImage" ? (
+        <ImageUploadField key={key} label={label} value={String(value[key] || "")} alt={value.imageMetadata?.[String(value[key])]?.alt || ""} square={key === "logoUrl"}
+          onChange={(url, alt) => onChange(withWebsiteImage(value, { ...value, [key]: url }, url, alt))} />
+      ) : (
         <label className="block text-sm" key={key}>
           {label}
           <textarea
@@ -92,30 +96,6 @@ export function WebsiteFields({
               />
             </label>
           ))}
-          <label className="block text-sm">
-            Gallery images and alt text (one image URL | description per line)
-            <textarea
-              className="mt-2 w-full border border-border bg-paper p-3"
-              rows={6}
-              value={value.gallery.map((g) => `${g.src} | ${g.alt}`).join("\n")}
-              onChange={(e) =>
-                onChange({
-                  ...value,
-                  gallery: e.target.value
-                    .split("\n")
-                    .filter(Boolean)
-                    .map((line, i) => {
-                      const [src, ...alt] = line.split(" | ");
-                      return {
-                        src,
-                        alt: alt.join(" | "),
-                        category: value.gallery[i]?.category,
-                      };
-                    }),
-                })
-              }
-            />
-          </label>
           <label className="block text-sm">
             Social links (platform | HTTPS URL per line)
             <textarea
@@ -164,6 +144,11 @@ export function WebsiteFields({
           </label>
         </>
       )}
+      {value.aboutImage !== undefined && <ImageUploadField label="About photograph" value={value.aboutImage} alt={value.imageMetadata?.[value.aboutImage]?.alt || ""}
+        onChange={(url, alt) => onChange(withWebsiteImage(value, { ...value, aboutImage: url }, url, alt))} />}
+      <h3 className="font-semibold">Gallery photographs</h3>
+      {value.gallery.map((photo, index) => <ImageUploadField key={index} label={`Gallery photograph ${index + 1}`} value={photo.src} alt={photo.alt} descriptionLabel={value.design === "legal" ? "Attorney name & image description" : "Image description (alternative text)"}
+        onChange={(url, alt) => onChange(withWebsiteImage(value, { ...value, gallery: value.gallery.map((item, n) => n === index ? { ...item, src: url, alt } : item) }, url, alt))} />)}
       <h3 className="font-semibold">Services / offerings</h3>
       {(value.offerings || []).map((offer, i) => (
         <fieldset className="rounded-xl border border-border p-4" key={i}>
@@ -198,6 +183,8 @@ export function WebsiteFields({
               }
             />
           </label>
+          {!value.beauty && offer.image !== undefined && <ImageUploadField label="Offering photograph" value={offer.image} alt={value.imageMetadata?.[offer.image]?.alt || ""}
+            onChange={(url, alt) => onChange(withWebsiteImage(value, { ...value, offerings: value.offerings.map((item, n) => n === i ? { ...item, image: url } : item) }, url, alt))} />}
           <button
             type="button"
             className="mt-3 text-sm text-primary underline"

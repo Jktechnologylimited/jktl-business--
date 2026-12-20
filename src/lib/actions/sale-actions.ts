@@ -3,7 +3,7 @@
 import * as db from "@/lib/db/sales";
 import { getProduct } from "@/lib/db/products";
 import { requireSession } from "@/lib/session";
-import { persistImage, releaseImage, StorageQuotaError } from "@/lib/blob";
+import { persistImage, releaseImage, StorageUploadError } from "@/lib/blob";
 import { notifyLowStock } from "@/lib/notify";
 import type { ActionResult } from "./types";
 import type { Sale, SaleItem } from "@/lib/types";
@@ -43,7 +43,7 @@ export async function createSaleAction(input: db.SaleInput): Promise<ActionResul
     void checkLowStockAfterSale(organizationId, input.items);
     return { ok: true, data: result };
   } catch (err) {
-    if (err instanceof StorageQuotaError) return { ok: false, error: err.message };
+    if (err instanceof StorageUploadError) return { ok: false, error: err.message };
     console.error(err);
     return { ok: false, error: "Couldn't record this sale." };
   }
@@ -60,7 +60,7 @@ export async function updateSalePaymentAction(id: string, patch: db.SalePaymentP
     if (previous?.receiptPhotoUrl && previous.receiptPhotoUrl !== receiptPhotoUrl) void releaseImage(previous.receiptPhotoUrl, organizationId);
     return { ok: true, data: sale };
   } catch (err) {
-    if (err instanceof StorageQuotaError) return { ok: false, error: err.message };
+    if (err instanceof StorageUploadError) return { ok: false, error: err.message };
     console.error(err);
     return { ok: false, error: "Couldn't update this sale's payment." };
   }

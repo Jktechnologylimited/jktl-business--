@@ -11,7 +11,7 @@ import type { sendAdminComposedEmail } from "@/lib/email";
 // Bound composed-mail throughput within each worker. Queue row leases prevent
 // overlap; provider rejections stay visible rather than triggering a burst retry.
 let nextSubmissionAt = 0;
-async function paceSubmission() {
+export async function paceSubmission() {
   const slot = Math.max(Date.now(), nextSubmissionAt);
   nextSubmissionAt = slot + 650;
   const delay = slot - Date.now();

@@ -214,7 +214,7 @@ export async function saveMailPromotionAction(f: FormData) {
     categories.some(
       (c) =>
         !(MAIL_CATEGORIES as readonly string[]).includes(c) ||
-        ["security", "internal"].includes(c),
+        ["security", "internal", "seasonal"].includes(c),
     )
   )
     throw Error("Check promotion fields, JKTL destination and categories");

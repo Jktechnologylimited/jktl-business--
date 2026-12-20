@@ -11,18 +11,18 @@ export default async function Page({
       <h1 className="text-2xl font-semibold">JKTL email preferences</h1>
       {p.done ? (
         <p>
-          Your marketing preference has been updated. Essential service and
+          You have unsubscribed from optional marketing and seasonal greeting emails. Essential service and
           security emails are unaffected.
         </p>
       ) : p.token && /^[0-9a-f-]{36}$/i.test(p.token) ? (
         <form action={unsubscribeMailAction} className="space-y-4">
           <input type="hidden" name="token" value={p.token} />
           <p>
-            Confirm to stop optional JKTL marketing and product promotions.
+            Confirm to stop optional JKTL marketing, product promotions and seasonal greetings.
             Opening this link alone does not change your preferences.
           </p>
           <button className="rounded-lg bg-primary p-3 text-on-primary">
-            Stop marketing emails
+            Stop optional emails
           </button>
         </form>
       ) : (

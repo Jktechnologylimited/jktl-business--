@@ -10,6 +10,7 @@ import {
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowUpRight, LogIn, Menu, X } from "lucide-react";
 import {
+  websiteImageAlt,
   templateLoginPath,
   websitePageHref,
   websitePageMeta,
@@ -94,10 +95,10 @@ export function DressmakerWebsite({
     }
   };
   const social = doc.socials?.filter((s) => safeSocial(s.url)) || [];
-  const image = (src: string, alt: string, eager = false) => (
+  const image = (src: string, alt: string, eager = false) => src ? (
     <img
       src={src}
-      alt={alt}
+      alt={websiteImageAlt(doc, src, alt)}
       loading={eager ? "eager" : "lazy"}
       decoding="async"
       onError={(e) => {
@@ -107,7 +108,7 @@ export function DressmakerWebsite({
         }
       }}
     />
-  );
+  ) : null;
   const nav = (href: string, label: string) => (
     <a href={href} onClick={() => setMenu(false)}>
       {label}
@@ -167,7 +168,7 @@ export function DressmakerWebsite({
         </nav>
         <a href={hrefFor("home")} className={styles.brand}>
           {doc.logoUrl ? (
-            <img src={doc.logoUrl} alt={doc.brandName} />
+            <img src={doc.logoUrl} alt={websiteImageAlt(doc, doc.logoUrl, doc.brandName)} />
           ) : (
             doc.brandName
           )}
@@ -221,7 +222,7 @@ export function DressmakerWebsite({
         )}
         {look && (
           <section className={styles.detail}>
-            {image(look.image || doc.heroImage, look.title)}
+            {image(look.image ?? doc.heroImage, look.title)}
             <div>
               <span className={styles.eyebrow}>Made for your moment</span>
               <p>{look.description}</p>
@@ -290,8 +291,8 @@ export function DressmakerWebsite({
                     >
                       <div className={styles.lookPhoto}>
                         {image(
-                          item.image ||
-                            doc.gallery[i % doc.gallery.length]?.src ||
+                          item.image ??
+                            doc.gallery[i % doc.gallery.length]?.src ??
                             doc.heroImage,
                           item.title,
                         )}

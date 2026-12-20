@@ -20,6 +20,7 @@ export default async function Layout({
             ? [
                 ["Account Journey", "/admin/emails/automation"],
                 ["Renewals & Reminders", "/admin/emails/renewals"],
+                ["Holiday Greetings", "/admin/emails/holidays"],
               ]
             : []),
           ...(can(a.role, "manage_communications", a.permissions)

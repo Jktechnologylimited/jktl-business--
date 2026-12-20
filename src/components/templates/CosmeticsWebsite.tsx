@@ -21,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 import {
+  websiteImageAlt,
   beautyServiceSlug,
   jewelleryCategories,
   templateLoginPath,
@@ -136,10 +137,10 @@ export function CosmeticsWebsite({
     if (onNavigate)
       root.current?.ownerDocument.defaultView?.scrollTo({ top: 0 });
   }, [pagePath, onNavigate]);
-  const image = (src: string, alt: string, eager = false) => (
+  const image = (src: string, alt: string, eager = false) => src ? (
     <img
       src={src}
-      alt={alt}
+      alt={websiteImageAlt(doc, src, alt)}
       loading={eager ? "eager" : "lazy"}
       decoding="async"
       onError={(e) => {
@@ -149,7 +150,7 @@ export function CosmeticsWebsite({
         }
       }}
     />
-  );
+  ) : null;
   const link = (
     to: string,
     label: ReactNode,
@@ -208,7 +209,7 @@ export function CosmeticsWebsite({
             "products/" + beautyServiceSlug(p, i),
             <>
               <div className={styles.productPhoto}>
-                {image(p.image || doc.heroImage, p.title)}
+                {image(p.image ?? doc.heroImage, p.title)}
                 <span>
                   Discover <ArrowUpRight size={15} />
                 </span>
@@ -250,7 +251,7 @@ export function CosmeticsWebsite({
               {link(
                 "shop/" + c.slug,
                 <>
-                  {image(photo?.src || doc.heroImage, photo?.alt || c.name)}
+                  {image(photo?.src ?? doc.heroImage, photo?.alt || c.name)}
                   <div>
                     <h3>{c.name}</h3>
                     <ArrowUpRight size={19} />
@@ -283,11 +284,11 @@ export function CosmeticsWebsite({
       </div>
       <div className={styles.valuePhotos}>
         {image(
-          doc.aboutImage || doc.heroImage,
+          doc.aboutImage ?? doc.heroImage,
           "A personal beauty perspective",
         )}
         {image(
-          doc.offerings[2]?.image || doc.heroImage,
+          doc.offerings[2]?.image ?? doc.heroImage,
           "Colour and finish inspiration",
         )}
       </div>
@@ -549,7 +550,7 @@ export function CosmeticsWebsite({
             {product && (
               <section className={styles.productDetail}>
                 <div className={styles.detailPhoto}>
-                  {image(product.image || doc.heroImage, product.title, true)}
+                  {image(product.image ?? doc.heroImage, product.title, true)}
                 </div>
                 <div>
                   <p className={styles.eyebrow}>
@@ -591,7 +592,7 @@ export function CosmeticsWebsite({
               <section className={styles.about}>
                 <div>
                   {image(
-                    doc.aboutImage || doc.heroImage,
+                    doc.aboutImage ?? doc.heroImage,
                     "Personal makeup and beauty inspiration",
                   )}
                 </div>
@@ -699,7 +700,7 @@ export function CosmeticsWebsite({
           </div>
           <div className={styles.footerPhoto}>
             {image(
-              doc.gallery[2]?.src || doc.heroImage,
+              doc.gallery[2]?.src ?? doc.heroImage,
               "A personal beauty expression",
             )}
           </div>

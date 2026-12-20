@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  websiteImageAlt,
   templateLoginPath,
   templatePageKind,
   websitePageHref,
@@ -144,10 +145,10 @@ function LegacyTemplateWebsite({
     "--template-ink": doc.ink,
     "--template-button-ink": brightness > 155 ? "#14211b" : "#ffffff",
   } as CSSProperties;
-  const img = (src: string, alt: string, className?: string) => (
+  const img = (src: string, alt: string, className?: string) => src ? (
     <img
       src={src}
-      alt={alt}
+      alt={websiteImageAlt(doc, src, alt)}
       className={className}
       loading="lazy"
       referrerPolicy="no-referrer"
@@ -160,7 +161,7 @@ function LegacyTemplateWebsite({
         }
       }}
     />
-  );
+  ) : null;
   const reviews = doc.reviews?.length ? doc.reviews : existingReviews;
   const visibleReviews = reviews.length
     ? reviews
@@ -378,8 +379,8 @@ function LegacyTemplateWebsite({
     >
       <header className={styles.header}>
         <a href={hrefFor("home")} className={styles.brand}>
-          {doc.logoUrl || contact.logoUrl ? (
-            img(doc.logoUrl || contact.logoUrl!, "", styles.logo)
+          {doc.logoUrl ?? contact.logoUrl ? (
+            img(doc.logoUrl ?? contact.logoUrl!, "", styles.logo)
           ) : (
             <span className={styles.monogram} aria-hidden="true">
               {doc.brandName
@@ -654,7 +655,7 @@ function TemplateWebsiteDesign(
   },
 ) {
   const contact = { ...props.contact, ...props.document.contactDetails };
-  const document = props.document.logoUrl || !contact.logoUrl ? props.document : { ...props.document, logoUrl: contact.logoUrl };
+  const document = props.document.logoUrl !== undefined || !contact.logoUrl ? props.document : { ...props.document, logoUrl: contact.logoUrl };
   const viewProps = { ...props, document, contact };
   if (document.design === "coffee") return <CoffeeWebsite {...viewProps} />;
   if (templatePageKind(props.template) === "landing")

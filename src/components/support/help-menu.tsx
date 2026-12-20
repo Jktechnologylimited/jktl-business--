@@ -4,7 +4,7 @@ import { useProductCapabilities } from "@/components/features/product-capabiliti
 
 import Link from "next/link";
 import { useId, useRef, useState } from "react";
-import { ArrowUpRight, BookOpen, Headset, LifeBuoy, Mail, MessageSquare, Search, Sparkles, X } from "lucide-react";
+import { ArrowUpRight, BookOpen, Headset, LifeBuoy, Mail, MessageSquare, Search, Sparkles, Star, X } from "lucide-react";
 import { openSupportAssistant } from "./support-navigation";
 import styles from "./help-menu.module.css";
 
@@ -33,6 +33,7 @@ export function HelpMenu({ compact = false }: { compact?: boolean }) {
           <div className={styles.actions}>
             {aiAssistant && <button type="button" className={styles.primary} onClick={() => { close(); openSupportAssistant(trigger.current); }}><Sparkles size={22} aria-hidden="true" /><span><strong>Ask JKTL AI</strong><small>Work through your question, one step at a time.</small></span><ArrowUpRight size={17} aria-hidden="true" /></button>}
             <Link prefetch={false} href="/business/help" onClick={close}><Headset size={22} aria-hidden="true" /><span><strong>Messages & human support</strong><small>Start a request or return to your conversations.</small></span><ArrowUpRight size={17} aria-hidden="true" /></Link>
+            <Link prefetch={false} href="/business/feedback" onClick={close}><Star size={22} aria-hidden="true" /><span><strong>Rate JKTL Business / Share Feedback</strong><small>Share your experience and review previous submissions.</small></span><ArrowUpRight size={17} aria-hidden="true" /></Link>
             <Link prefetch={false} href={knowledgeHref} onClick={close}><BookOpen size={22} aria-hidden="true" /><span><strong>Browse the guides</strong><small>Clear instructions for the next step.</small></span><ArrowUpRight size={17} aria-hidden="true" /></Link>
           </div>
           <footer className={styles.contact}><span>Need to reach JKTL?</span><a href="https://wa.me/2347036580994" target="_blank" rel="noopener noreferrer"><MessageSquare size={15} aria-hidden="true" />WhatsApp</a><a href="mailto:info@jktl.com.ng"><Mail size={15} aria-hidden="true" />Email</a></footer>

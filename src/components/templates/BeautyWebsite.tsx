@@ -3,6 +3,7 @@ import { Sparkles, Star } from "lucide-react";
 
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
+  websiteImageAlt,
   beautyServiceSlug,
   beautyNotePath,
   templateLoginPath,
@@ -137,7 +138,7 @@ export function BeautyWebsite({
       doc.ctaLabel || "Request an appointment",
       styles.button,
     );
-  const photo = (src: string, alt: string, cls?: string, eager = false) => (
+  const photo = (src: string, alt: string, cls?: string, eager = false) => src ? (
     <img
       src={src}
       srcSet={
@@ -148,7 +149,7 @@ export function BeautyWebsite({
           : undefined
       }
       sizes="(max-width: 767px) 100vw, 50vw"
-      alt={alt}
+      alt={websiteImageAlt(doc, src, alt)}
       className={cls}
       loading={eager ? "eager" : "lazy"}
       fetchPriority={eager ? "high" : "auto"}
@@ -162,7 +163,7 @@ export function BeautyWebsite({
         }
       }}
     />
-  );
+  ) : null;
   const title = (kicker: string, heading: string, text?: string) => (
     <header className={styles.pageHeader}>
       <p className={styles.eyebrow}>{kicker}</p>
@@ -512,7 +513,7 @@ export function BeautyWebsite({
                     {link(
                       beautyNotePath(article.question, i),
                       photo(
-                        doc.gallery[i % doc.gallery.length]?.src ||
+                        doc.gallery[i % doc.gallery.length]?.src ??
                           doc.heroImage,
                         article.question,
                       ),
@@ -540,7 +541,7 @@ export function BeautyWebsite({
             <p className={styles.eyebrow}>BEAUTY & CARE NOTES</p>
             <h1>{note.question}</h1>
             {photo(
-              doc.gallery[noteIndex % doc.gallery.length]?.src || doc.heroImage,
+              doc.gallery[noteIndex % doc.gallery.length]?.src ?? doc.heroImage,
               note.question,
             )}
             {note.answer.split("\n\n").map((paragraph, i) => (
@@ -708,7 +709,7 @@ export function BeautyWebsite({
                   <article key={i}>
                     {link(
                       `services/${beautyServiceSlug(service, i)}`,
-                      photo(service.image || doc.heroImage, service.title),
+                      photo(service.image ?? doc.heroImage, service.title),
                     )}
                     <div>
                       <h3>
@@ -1036,7 +1037,7 @@ export function BeautyWebsite({
             )}
             <section className={`${styles.section} ${styles.storySplit}`}>
               {photo(
-                service.image || doc.heroImage,
+                service.image ?? doc.heroImage,
                 service.title,
                 undefined,
                 true,

@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { load } from "./fixtures/lifecycle-db.mjs";
 import * as catalog from "../src/lib/website-templates.ts";
 import whatsappRenderer from "./fixtures/whatsapp-renderer.mjs";
-import { assertPublicTemplateParity } from "./fixtures/template-parity.mjs";
+import { assertPublicTemplateParity, normalizePublicRendererSource } from "./fixtures/template-parity.mjs";
 
 const css = { __esModule: true, default: new Proxy({}, { get: (_, key) => String(key) }) };
 const beauty = load("src/components/templates/BeautyWebsite.tsx", { "@/lib/website-templates": catalog, "./BeautyWebsite.module.css": css });
@@ -74,7 +74,8 @@ test("the coffee landing page has one server-rendered H1, real section links and
 test("coffee assets, font license and renderers are local and mirrored across both sites", async () => {
   await assertPublicTemplateParity(catalog);
   for (const [business, main] of [["src/components/templates/CoffeeWebsite.tsx", "components/templates/CoffeeWebsite.tsx"], ["src/components/templates/CoffeeWebsite.module.css", "components/templates/CoffeeWebsite.module.css"]]) {
-    assert.equal(readFileSync(new URL("../" + business, import.meta.url), "utf8"), readFileSync(new URL("../../jktl-main/" + main, import.meta.url), "utf8"));
+    const normalize = business.endsWith(".tsx") ? normalizePublicRendererSource : value => value;
+    assert.equal(normalize(readFileSync(new URL("../" + business, import.meta.url), "utf8")), normalize(readFileSync(new URL("../../jktl-main/" + main, import.meta.url), "utf8")));
   }
   for (const image of [template.document.heroImage, template.document.aboutImage, ...template.document.gallery.map(item => item.src), ...template.document.offerings.map(item => item.image)]) {
     assert.ok(image.startsWith("/template-photos/"));
@@ -82,6 +83,31 @@ test("coffee assets, font license and renderers are local and mirrored across bo
     assert.ok(existsSync(new URL("../../jktl-main/public" + image, import.meta.url)), image);
   }
   for (const file of ["anton-latin.ttf", "anton-OFL.txt"]) assert.ok(existsSync(new URL("../public/template-fonts/" + file, import.meta.url)));
+});
+
+test("renderer parity only permits image metadata and explicit image removal differences", () => {
+  const main = `import { templateLoginPath } from "@/lib/website-templates";
+const photo = (src: string, alt: string) => (<img src={src} alt={alt} onError={event => { event.currentTarget.src = "/fallback.jpg"; }} />);
+const hero = photo(doc.aboutImage || doc.heroImage, "Our story");
+const craft = photo(doc.gallery.find(item => item.src.includes("roasting"))?.src || doc.heroImage, "Coffee craft");
+const heading = doc.aboutTitle || "Our story";`;
+  const business = main
+    .replace("import {", "import { websiteImageAlt,")
+    .replace("=> (<img", "=> src ? (<img")
+    .replace("alt={alt}", "alt={websiteImageAlt(doc, src, alt)}")
+    .replace("/>);", "/>) : null;")
+    .replace("doc.aboutImage || doc.heroImage", "doc.aboutImage ?? doc.heroImage")
+    .replace('doc.gallery.find(item => item.src.includes("roasting"))?.src ||', 'doc.gallery[template.document.gallery.findIndex(item => item.src.includes("roasting"))]?.src ??');
+  assert.equal(normalizePublicRendererSource(business), normalizePublicRendererSource(main));
+  for (const changed of [
+    business.replace("/fallback.jpg", "/different-art.jpg"),
+    business.replace('"Our story");', '"Different image description");'),
+    business.replace("doc.heroImage,", "doc.logoUrl,"),
+    business.replace('doc.aboutTitle || "Our story"', 'doc.aboutTitle ?? "Our story"'),
+    business.replace('includes("roasting")', 'includes("another-image")'),
+    business.replace('findIndex(item => item.src.includes("roasting"))]', 'findIndex(item => item.src.includes("roasting")) + 1]'),
+    business.replace('template.document.gallery.findIndex', 'doc.gallery.findIndex'),
+  ]) assert.notEqual(normalizePublicRendererSource(changed), normalizePublicRendererSource(main));
 });
 
 test("a published coffee landing page has its own canonical, cafe schema and one sitemap URL", async () => {

@@ -1,4 +1,6 @@
 "use client";
+import { notifyWebsitePublishedForFeedback } from "@/lib/reviews/prompt";
+import { ImageUploadField, WebsiteImageProvider, withWebsiteImage } from "@/components/website/image-upload-field";
 import { ArrowUpRight } from "lucide-react";
 
 import { T } from "@/components/i18n/LanguageProvider";
@@ -71,6 +73,7 @@ export function TemplateEditor({
   const [published, setPublished] = useState(Boolean(profile.published));
   const [revision, setRevision] = useState(profile.websiteRevision || 0);
   const [busy, setBusy] = useState(false);
+  const [pendingImages, setPendingImages] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [websiteAddress, setWebsiteAddress] = useState(profile.subdomain);
@@ -126,6 +129,7 @@ export function TemplateEditor({
     );
   async function save(confirmed = false) {
     if (busy) return;
+    if (pendingImages) { setError("Choose Use image or Cancel for your photograph before saving the website."); return; }
     setError("");
     setMessage("");
     let document: WebsiteDocument;
@@ -188,7 +192,10 @@ export function TemplateEditor({
           ? "Website saved and published."
           : "Website draft saved.",
       );
-      if (result.data.published) router.push("/business/website");
+      if (result.data.published) {
+        notifyWebsitePublishedForFeedback();
+        router.push("/business/website");
+      }
     } catch {
       setError(
         "Unable to save right now. Check your connection and try again.",
@@ -204,7 +211,10 @@ export function TemplateEditor({
     label: string,
     large = false,
     max = 1000,
-  ) => (
+  ) => key === "heroImage" || key === "aboutImage" ? (
+    <ImageUploadField key={key} label={label.replace(/ HTTPS URL| URL/g, "")} value={String(content[key] || "")} alt={content.imageMetadata?.[String(content[key])]?.alt || ""}
+      onChange={(url, alt) => { setContent(current => withWebsiteImage(current, { ...current, [key]: url }, url, alt)); setMessage(""); setPublishConfirmation(false); }} />
+  ) : (
     <label key={key} className="block text-sm text-ink">
       <T>{label}</T>
       {large ? (
@@ -226,6 +236,7 @@ export function TemplateEditor({
     </label>
   );
   return (
+    <WebsiteImageProvider siteId={siteId || "primary"} mode={mode} onPendingChange={setPendingImages}>
     <div className="space-y-6">
       <nav
         aria-label="Website actions"
@@ -295,7 +306,7 @@ export function TemplateEditor({
               {text("headline", "Main headline", false, 240)}
               {text("intro", "Introduction", true)}
               {text("ctaLabel", "Main button label", false, 60)}
-              {text("heroImage", "Hero image HTTPS URL", false, 2000)}
+              {text("heroImage", "Hero photograph", false, 2000)}
               {(content.design === "jewellery" ||
                 content.design === "cosmetics" ||
                 content.design === "coffee") &&
@@ -427,6 +438,10 @@ export function TemplateEditor({
                       }
                     />
                   </label>
+                  {(item.image !== undefined || content.design === "dressmaker" || content.design === "jewellery" || content.design === "cosmetics" || content.design === "coffee" || content.design === "medical") && !content.beauty && (
+                    <ImageUploadField label={content.design === "coffee" ? "Menu photograph" : "Offering photograph"} value={item.image || ""} alt={content.imageMetadata?.[item.image || ""]?.alt || ""}
+                      onChange={(url, alt) => { setContent(current => withWebsiteImage(current, { ...current, offerings: current.offerings.map((offering, n) => n === i ? { ...offering, image: url } : offering) }, url, alt)); setMessage(""); setPublishConfirmation(false); }} />
+                  )}
                   {(content.design === "dressmaker" ||
                     content.design === "jewellery" ||
                     content.design === "cosmetics" ||
@@ -454,22 +469,6 @@ export function TemplateEditor({
                           />
                         </label>
                       )}
-                      <label className="block text-sm">
-                        {content.design === "coffee" ? "Menu image URL" : "Collection image URL"}
-                        <input
-                          className={field}
-                          value={item.image || ""}
-                          maxLength={2000}
-                          onChange={(e) =>
-                            update(
-                              "offerings",
-                              content.offerings.map((v, n) =>
-                                n === i ? { ...v, image: e.target.value } : v,
-                              ),
-                            )
-                          }
-                        />
-                      </label>
                       <label className="block text-sm">
                         Price or enquiry label
                         <input
@@ -589,42 +588,8 @@ export function TemplateEditor({
                     <T>Image </T>
                     {i + 1}
                   </legend>
-                  <label className="block text-sm">
-                    <T>HTTPS image URL</T>
-                    <input
-                      className={field}
-                      value={item.src}
-                      maxLength={2000}
-                      onChange={(e) =>
-                        update(
-                          "gallery",
-                          content.gallery.map((v, n) =>
-                            n === i ? { ...v, src: e.target.value } : v,
-                          ),
-                        )
-                      }
-                    />
-                  </label>
-                  <label className="block text-sm">
-                    <T>
-                      {content.design === "legal"
-                        ? "Attorney name & image description"
-                        : "Caption & accessible description"}
-                    </T>
-                    <input
-                      className={field}
-                      value={item.alt}
-                      maxLength={200}
-                      onChange={(e) =>
-                        update(
-                          "gallery",
-                          content.gallery.map((v, n) =>
-                            n === i ? { ...v, alt: e.target.value } : v,
-                          ),
-                        )
-                      }
-                    />
-                  </label>
+                  <ImageUploadField label={content.design === "legal" ? `Attorney photograph ${i + 1}` : `Gallery photograph ${i + 1}`} value={item.src} alt={item.alt} descriptionLabel={content.design === "legal" ? "Attorney name & image description" : "Image description (alternative text)"}
+                    onChange={(url, alt) => { setContent(current => withWebsiteImage(current, { ...current, gallery: current.gallery.map((photo, n) => n === i ? { ...photo, src: url, alt } : photo) }, url, alt)); setMessage(""); setPublishConfirmation(false); }} />
                   {(content.design === "legal" ||
                     content.design === "cosmetics" ||
                     content.beauty?.design === "extensions" ||
@@ -815,15 +780,8 @@ export function TemplateEditor({
               <T>Logo, service areas & SEO</T>
             </summary>
             <div className="mt-5 space-y-4">
-              <label className="block text-sm">
-                <T>Logo HTTPS URL</T>
-                <input
-                  className={field}
-                  value={content.logoUrl || ""}
-                  onChange={(e) => update("logoUrl", e.target.value)}
-                  maxLength={2000}
-                />
-              </label>
+              <ImageUploadField label="Business logo" value={content.logoUrl || ""} alt={content.imageMetadata?.[content.logoUrl || ""]?.alt || ""} square
+                onChange={(url, alt) => { setContent(current => withWebsiteImage(current, { ...current, logoUrl: url }, url, alt)); setMessage(""); setPublishConfirmation(false); }} />
               <p className="text-xs text-ink-muted">
                 <T>
                   Your business logo is used when no template logo is set.
@@ -1112,7 +1070,7 @@ export function TemplateEditor({
                 <p className="break-all text-sm leading-7">Your connected custom domain stays active: {profile.customDomain}</p>
               )}
               <div className="flex flex-wrap gap-3">
-                <button type="button" onClick={() => save(true)} disabled={busy} className="min-h-11 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-on-primary disabled:opacity-50">
+                <button type="button" onClick={() => save(true)} disabled={busy || pendingImages} className="min-h-11 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-on-primary disabled:opacity-50">
                   {busy ? "Publishing website…" : "Confirm & publish"}
                 </button>
                 <button type="button" onClick={() => setPublishConfirmation(false)} disabled={busy} className="min-h-11 rounded-xl border border-border px-5 py-3 text-sm">Keep editing</button>
@@ -1121,7 +1079,7 @@ export function TemplateEditor({
           )}
           <button
             onClick={() => save()}
-            disabled={busy || publishConfirmation || (mode === "live" && published && !addressValid)}
+            disabled={busy || pendingImages || publishConfirmation || (mode === "live" && published && !addressValid)}
             className="rounded-xl bg-primary p-4 text-sm font-semibold text-white disabled:opacity-50"
           >
             {busy
@@ -1132,6 +1090,7 @@ export function TemplateEditor({
                   : "Save website draft"
                 : "Save demo website"}
           </button>
+          {pendingImages && <p role="status" className="text-sm text-ink-muted">Review your photograph and choose Use image or Cancel before saving.</p>}
           {content.beauty && (
             <BeautyFields value={content} onChange={setContent} />
           )}
@@ -1180,5 +1139,6 @@ export function TemplateEditor({
         </section>
       </div>
     </div>
+    </WebsiteImageProvider>
   );
 }

@@ -71,6 +71,9 @@ if (!url) {
       "087_persistent_client_previews.sql",
       "088_website_lifecycle.sql",
       "090_whatsapp_connection_readiness.sql",
+      "091_website_media.sql",
+      "092_customer_feedback.sql",
+      "093_holiday_greetings.sql",
     ].map((name) =>
       readFile(new URL(`../migrations/${name}`, import.meta.url), "utf8"),
     ),

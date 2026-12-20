@@ -55,11 +55,11 @@ async function fixture(subdomain = "original", role = "owner") {
       "@/lib/subdomain": subdomains, "./rename": rename, "@/lib/security/auth-rate-limit": {},
     });
     const effects = { persisted: 0, released: 0, invalidated: [], beforePersist: null };
-    class StorageQuotaError extends Error {}
+    class StorageUploadError extends Error {}
     const actions = load("src/lib/actions/business-actions.ts", {
       "@/lib/db/organizations": organizations, "@/lib/session": session, "@/lib/websites/service": websites,
       "@/lib/blob": {
-        StorageQuotaError,
+        StorageUploadError,
         persistImage: async value => {
           effects.persisted += 1;
           if (effects.beforePersist) { const run = effects.beforePersist; effects.beforePersist = null; await run(); }

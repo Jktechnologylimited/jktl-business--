@@ -75,6 +75,8 @@ export type WebsiteDocument = {
   version: 1;
   blank?: boolean;
   logoUrl?: string;
+  /** Optional accessible descriptions for customer-uploaded or existing images. */
+  imageMetadata?: Record<string, { alt: string }>;
   contactDetails?: WebsiteContactDetails;
   /** Customer-configured click-to-chat. This never enables API messaging or AI. */
   whatsapp?: WebsiteWhatsAppSettings;
@@ -119,6 +121,9 @@ export type WebsiteTemplate = {
 };
 export type WebsiteContactDetails = Partial<Record<"email" | "phone" | "address" | "city" | "state", string>>;
 export type WebsiteIdentity = WebsiteContactDetails & { brandName?: string; logoUrl?: string };
+export function websiteImageAlt(document: WebsiteDocument, url: string, fallback: string) {
+  return document.imageMetadata?.[url]?.alt ?? fallback;
+}
 export type WebsiteWhatsAppSettings = {
   enabled: boolean;
   number: string;
@@ -5197,6 +5202,7 @@ export function parseWebsiteDocument(raw: unknown): WebsiteDocument {
     return value.trim();
   };
   const image = (value: string) => {
+    if (value === "") return "";
     if (
       /^\/template-art\/[a-z0-9-]+\.svg$/.test(value) ||
       /^\/template-photos\/(?:beauty|legal|african|coffee)\/[a-z0-9-]+\.jpg$/.test(
@@ -5210,6 +5216,14 @@ export function parseWebsiteDocument(raw: unknown): WebsiteDocument {
         return value;
     } catch {}
     throw new Error("Images must use HTTPS or bundled template artwork.");
+  };
+  // Removing a photograph is valid; required text and other URL fields keep
+  // their existing validation rules.
+  const imageText = (record: Record<string, unknown>, key: string) => {
+    const value = record[key];
+    if (typeof value !== "string" || value.length > 2000)
+      throw new Error(`Please check ${key}.`);
+    return image(value.trim());
   };
   const list = (key: string, limit: number) => {
     const value = source[key];
@@ -5252,7 +5266,7 @@ export function parseWebsiteDocument(raw: unknown): WebsiteDocument {
       throw Error("Please check demonstration content settings.");
     result.demoContent = source.demoContent;
     if (source.aboutImage !== undefined)
-      result.aboutImage = image(text(source, "aboutImage", 2000));
+      result.aboutImage = imageText(source, "aboutImage");
   }
   if (blank) result.blank = true;
   for (const [key, max] of Object.entries({
@@ -5278,7 +5292,7 @@ export function parseWebsiteDocument(raw: unknown): WebsiteDocument {
       throw new Error("Choose valid six-digit hex colours.");
     result[key] = value;
   }
-  result.heroImage = image(text(source, "heroImage", 2000));
+  result.heroImage = imageText(source, "heroImage");
   result.offerings = list("offerings", 12).map((v) => {
     const offering: WebsiteOffering = {
       title: text(v, "title", 120),
@@ -5298,7 +5312,7 @@ export function parseWebsiteDocument(raw: unknown): WebsiteDocument {
       }
     if (offering.slug && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(offering.slug))
       throw Error("Please check service slug.");
-    if (v.image !== undefined) offering.image = image(text(v, "image", 2000));
+    if (v.image !== undefined) offering.image = imageText(v, "image");
     if (v.benefits !== undefined) {
       if (
         !Array.isArray(v.benefits) ||
@@ -5312,11 +5326,14 @@ export function parseWebsiteDocument(raw: unknown): WebsiteDocument {
     }
     return offering;
   });
-  result.gallery = list("gallery", 12).map((v) => ({
-    src: image(text(v, "src", 2000)),
-    alt: text(v, "alt", 200),
-    ...(v.category !== undefined ? { category: text(v, "category", 80) } : {}),
-  }));
+  result.gallery = list("gallery", 12).map((v) => {
+    if (typeof v.alt !== "string" || v.alt.length > 200 || /[\u0000-\u001f<>]/.test(v.alt)) throw new Error("Please check the image description.");
+    return {
+      src: imageText(v, "src"),
+      alt: v.alt.trim(),
+      ...(v.category !== undefined ? { category: text(v, "category", 80) } : {}),
+    };
+  });
   result.faqs = list("faqs", 12).map((v) => ({
     question: text(v, "question", 240),
     answer: text(v, "answer", 2000),
@@ -5333,6 +5350,19 @@ export function parseWebsiteDocument(raw: unknown): WebsiteDocument {
   result.featureItems = source.featureItems.map((v) => String(v).trim());
   if (source.logoUrl !== undefined)
     result.logoUrl = source.logoUrl ? image(text(source, "logoUrl", 2000)) : "";
+  if (source.imageMetadata !== undefined) {
+    if (!source.imageMetadata || typeof source.imageMetadata !== "object" || Array.isArray(source.imageMetadata) || Object.keys(source.imageMetadata).length > 100)
+      throw new Error("Please check image descriptions.");
+    const metadata: Record<string, { alt: string }> = {};
+    for (const [url, entry] of Object.entries(source.imageMetadata)) {
+      if (!url || url.length > 2000 || !entry || typeof entry !== "object" || Array.isArray(entry)) throw new Error("Please check image descriptions.");
+      image(url);
+      const alt = (entry as Record<string, unknown>).alt;
+      if (typeof alt !== "string" || alt.length > 200 || /[\u0000-\u001f<>]/.test(alt)) throw new Error("Please check image descriptions.");
+      metadata[url] = { alt: alt.trim() };
+    }
+    result.imageMetadata = metadata;
+  }
   for (const [key, max] of [
     ["seoTitle", 100],
     ["seoDescription", 320],
@@ -5475,13 +5505,13 @@ export function parseWebsiteDocument(raw: unknown): WebsiteDocument {
         ? { design: b.design }
         : {}),
       demoContent: b.demoContent,
-      aboutImage: image(text(b, "aboutImage", 2000)),
+      aboutImage: imageText(b, "aboutImage"),
       philosophy: b.philosophy,
       stylists: values("stylists", 8).map((v) => ({
         name: text(v, "name", 100),
         role: text(v, "role", 120),
         bio: text(v, "bio", 1200),
-        image: image(text(v, "image", 2000)),
+        image: imageText(v, "image"),
       })),
       hours: values("hours", 14).map((v) => ({
         day: text(v, "day", 100),
@@ -5515,7 +5545,7 @@ export function parseWebsiteDocument(raw: unknown): WebsiteDocument {
         studio: text(g, "studio", 120),
         dates: text(g, "dates", 160),
         description: text(g, "description", 800),
-        image: image(text(g, "image", 2000)),
+        image: imageText(g, "image"),
       }));
       if (new Set(guests.map(beautyGuestSlug)).size !== guests.length)
         throw Error("Please use unique guest studio locations.");
@@ -5527,8 +5557,8 @@ export function parseWebsiteDocument(raw: unknown): WebsiteDocument {
         throw Error("Please check comparison photographs.");
       const comparison = c as Record<string, unknown>;
       (result.beauty as BeautyContent).comparison = {
-        leftImage: image(text(comparison, "leftImage", 2000)),
-        rightImage: image(text(comparison, "rightImage", 2000)),
+        leftImage: imageText(comparison, "leftImage"),
+        rightImage: imageText(comparison, "rightImage"),
         leftLabel: text(comparison, "leftLabel", 80),
         rightLabel: text(comparison, "rightLabel", 80),
         caption: text(comparison, "caption", 500),

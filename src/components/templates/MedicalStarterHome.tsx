@@ -18,7 +18,7 @@ export function MedicalStarterTreatments({ document: doc, route, photo }: Omit<P
         <details key={beautyServiceSlug(service, i)} open={i === 0 || undefined}>
           <summary><span className={styles.treatmentNumber}>{String(i + 1).padStart(2, "0")}</span><h3>{service.title}</h3><Plus size={21} aria-hidden="true" /></summary>
           <div className={styles.wellnessTreatmentBody}>
-            <div>{photo(service.image || doc.heroImage, service.title)}</div>
+            <div>{photo(service.image ?? doc.heroImage, service.title)}</div>
             <div><p>{service.description}</p>{service.price && <p>{service.price}</p>}<a href={route("services/" + beautyServiceSlug(service, i))}>Explore treatment <ArrowUpRight size={17} aria-hidden="true" /></a></div>
           </div>
         </details>
@@ -29,7 +29,7 @@ export function MedicalStarterTreatments({ document: doc, route, photo }: Omit<P
     <div className={doc.medicalVariant === "verve" ? styles.clinicalTreatments : styles.editorialTreatments}>
       {doc.offerings.map((service, i) => (
         <article key={beautyServiceSlug(service, i)}>
-          <div className={styles.treatmentPhoto}>{photo(service.image || doc.heroImage, service.title)}</div>
+          <div className={styles.treatmentPhoto}>{photo(service.image ?? doc.heroImage, service.title)}</div>
           <div className={styles.treatmentCopy}>
             <span className={styles.treatmentNumber}>{String(i + 1).padStart(2, "0")} / CARE OPTIONS</span>
             <h3>{service.title}</h3><p>{service.description}</p>{service.price && <p>{service.price}</p>}
@@ -72,7 +72,7 @@ export function MedicalStarterHome({ document: doc, route, photo, button, questi
         {treatments}
       </section>
       <section className={styles.editorialProcess}>
-        <div>{photo(doc.beauty?.aboutImage || doc.heroImage, "Editorial photograph illustrating personal care")}</div>
+        <div>{photo(doc.beauty?.aboutImage ?? doc.heroImage, "Editorial photograph illustrating personal care")}</div>
         <div><p className={styles.eyebrow}>AT YOUR OWN PACE</p><h2>{doc.featureTitle}</h2><p>{doc.featureText}</p>
           <ol>{doc.featureItems.map((step, i) => <li key={i}><span>{String(i + 1).padStart(2, "0")}</span>{step}</li>)}</ol>
         </div>

@@ -2,7 +2,7 @@
 
 import * as db from "@/lib/db/products";
 import { requireSession } from "@/lib/session";
-import { persistImage, releaseImage, StorageQuotaError } from "@/lib/blob";
+import { persistImage, releaseImage, StorageUploadError } from "@/lib/blob";
 import { notifyLowStock, crossedIntoLowStock } from "@/lib/notify";
 import type { ActionResult } from "./types";
 import type { Product } from "@/lib/types";
@@ -18,7 +18,7 @@ export async function createProductAction(id: string, input: db.ProductInput): P
     const imageUrl = (await persistImage(input.imageUrl, "products", organizationId)) ?? null;
     return { ok: true, data: await db.createProduct(organizationId, id, { ...input, imageUrl }) };
   } catch (err) {
-    if (err instanceof StorageQuotaError) return { ok: false, error: err.message };
+    if (err instanceof StorageUploadError) return { ok: false, error: err.message };
     console.error(err);
     return { ok: false, error: "Couldn't save this product." };
   }
@@ -37,7 +37,7 @@ export async function updateProductAction(id: string, input: db.ProductInput): P
     }
     return { ok: true, data: product };
   } catch (err) {
-    if (err instanceof StorageQuotaError) return { ok: false, error: err.message };
+    if (err instanceof StorageUploadError) return { ok: false, error: err.message };
     console.error(err);
     return { ok: false, error: "Couldn't update this product." };
   }

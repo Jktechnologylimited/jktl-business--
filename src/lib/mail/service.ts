@@ -46,7 +46,7 @@ export async function brandEmail(
     if (category !== "security") {
       const p = (
         await query(
-          `INSERT INTO email_preferences(email) VALUES(lower($1)) ON CONFLICT(email) DO UPDATE SET email=excluded.email RETURNING marketing_opt_in,marketing_suppressed,preference_token`,
+          `INSERT INTO email_preferences(email) VALUES(lower($1)) ON CONFLICT(email) DO UPDATE SET email=excluded.email RETURNING marketing_opt_in,marketing_suppressed,seasonal_opt_in,consent_version,preference_token`,
           [to],
         )
       )[0];
@@ -60,14 +60,20 @@ export async function brandEmail(
             [to],
           )
         ).length > 0;
+      // Seasonal-only consent must not reopen product promotions after a
+      // customer explicitly leaves them off, including authorised outreach.
+      const promotionsDeclined = p.consent_version === "email-preferences-seasonal-2026" && !p.marketing_opt_in;
       if (category === "marketing")
         permitted =
+          !promotionsDeclined &&
           !p.marketing_suppressed &&
           !legacySuppressed &&
           Boolean(p.marketing_opt_in || ctx.outreachAuthorized) &&
           Boolean(branding.postalAddress);
+      if (category === "seasonal")
+        permitted = Boolean(p.seasonal_opt_in) && !p.marketing_suppressed && !legacySuppressed;
       if (
-        !ctx.suppressPromotions &&
+        category !== "seasonal" && !promotionsDeclined && !ctx.suppressPromotions &&
         !p.marketing_suppressed &&
         !legacySuppressed &&
         (serviceDiscoveryCategory(category) ||
@@ -85,7 +91,7 @@ export async function brandEmail(
     // No addresses, tokens, credentials or database errors enter application logs.
     console.error("[mail] Optional footer lookup failed", { category });
     promotions = [];
-    if (category === "marketing") permitted = false;
+    if (category === "marketing" || category === "seasonal") permitted = false;
   }
   return {
     ...mailLayout({

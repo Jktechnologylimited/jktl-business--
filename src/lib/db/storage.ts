@@ -87,14 +87,12 @@ export async function releaseImageUsage(
 ): Promise<void> {
   if (!url) return;
   const sql = getSql();
-  const rows =
-    await sql`DELETE FROM image_uploads WHERE organization_id = ${orgId} AND url = ${url} RETURNING size_bytes`;
-  const freed = rows.reduce((sum, row) => sum + Number(row.size_bytes), 0);
-  if (freed > 0) {
-    await sql`
-      UPDATE infrastructure_accounts
-      SET storage_used_bytes = GREATEST(0, storage_used_bytes - ${freed})
-      WHERE organization_id = ${orgId}
-    `;
-  }
+  // Never release quota for a ready hosted object that remains in storage, a
+  // pending reservation, or another website's managed library asset.
+  await sql`WITH freed AS(
+    DELETE FROM image_uploads i WHERE organization_id=${orgId} AND url=${url}
+      AND url LIKE 'data:image/%' AND to_jsonb(i)->>'website_id' IS NULL
+      AND to_jsonb(i)->>'blob_pathname' IS NULL AND COALESCE(to_jsonb(i)->>'state','ready')='ready'
+    RETURNING size_bytes
+  ) UPDATE infrastructure_accounts SET storage_used_bytes=GREATEST(0,storage_used_bytes-(SELECT COALESCE(sum(size_bytes),0) FROM freed)) WHERE organization_id=${orgId}`;
 }

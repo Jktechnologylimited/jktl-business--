@@ -3,6 +3,7 @@ import { ArrowUpRight } from "lucide-react";
 
 import { useState, type CSSProperties, type ReactNode } from "react";
 import {
+  websiteImageAlt,
   beautyServiceSlug,
   templateLoginPath,
   type WebsiteDocument,
@@ -78,10 +79,10 @@ export function LegalWebsite({
       {label}
     </a>
   );
-  const photo = (src: string, alt: string, eager = false) => (
+  const photo = (src: string, alt: string, eager = false) => src ? (
     <img
       src={src}
-      alt={alt}
+      alt={websiteImageAlt(doc, src, alt)}
       loading={eager ? "eager" : "lazy"}
       decoding="async"
       width={1200}
@@ -93,7 +94,7 @@ export function LegalWebsite({
         }
       }}
     />
-  );
+  ) : null;
   const cta = () =>
     link(
       "contact",
@@ -277,7 +278,7 @@ export function LegalWebsite({
                   {link("about", "Discover our approach →", styles.textLink)}
                 </div>
                 {photo(
-                  doc.aboutImage || doc.heroImage,
+                  doc.aboutImage ?? doc.heroImage,
                   "A collaborative professional team",
                 )}
               </div>
@@ -323,7 +324,7 @@ export function LegalWebsite({
             {title(doc.aboutTitle)}
             <section className={styles.aboutPage}>
               {photo(
-                doc.aboutImage || doc.heroImage,
+                doc.aboutImage ?? doc.heroImage,
                 "A collaborative professional team",
               )}
               <div>

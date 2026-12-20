@@ -1,0 +1,11 @@
+# Customer feedback
+
+The existing `business_reviews`, `review_prompt_state`, `review_submission_windows` and `review_audit` records remain the source of truth. Migration `092_customer_feedback.sql` adds an optional category, product-improvement status, private administrator notes and a revision used to prevent concurrent triage edits. It also prevents updates to original ratings and wording at the database level. Apply the migration before deploying the new interface.
+
+Business owners can open **Rate JKTL Business / Share Feedback** from Help & Support or the persistent dashboard dock. `/business/feedback` and Help & Support share the same form and history. All one-to-five-star ratings use the same flow. Feedback is private by default; the optional unchecked public-use checkbox grants permission but never publishes anything automatically. Existing owner membership checks, submission rate limits and the atomic 90-day submission window still apply. History stays available during the cooldown, and public-use permission can be withdrawn without deleting the original feedback.
+
+A successful live website publish calls `notifyWebsitePublishedForFeedback()`. The dashboard then attempts an atomic server-side invitation claim. An invitation is optional, dismissible and limited to once every 45 days; recent feedback suppresses it. There is no invitation polling or invitation on dashboard load. The dock suppresses the invitation on plans, payments, invoice and renewal screens. Website publishing does not await or depend on the feedback invitation.
+
+Administrators with the existing `publish_reviews` capability can see all submitted feedback, filter by rating/category/improvement status, save private notes, and set New, Under review, Planned, Resolved or Closed independently of public testimonial moderation. SQL trends cover all submitted ratings, including private and withdrawn feedback. A response link appears only for an existing support conversation the administrator is authorized to access; feedback does not automatically create support cases, send messages or email anyone.
+
+Validation uses the disposable PGlite support/review test and a browser fixture that renders the actual feedback controls with mocked actions at desktop, 390px and 320px widths. No production data or customer communications are needed for these checks.

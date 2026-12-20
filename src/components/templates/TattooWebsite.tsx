@@ -13,6 +13,7 @@ import {
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowUpRight, LogIn, Menu, X } from "lucide-react";
 import {
+  websiteImageAlt,
   beautyGuestSlug,
   beautyServiceSlug,
   templateLoginPath,
@@ -92,10 +93,10 @@ export function TattooWebsite({
     if (onNavigate)
       root.current?.ownerDocument.defaultView?.scrollTo({ top: 0 });
   }, [pagePath, onNavigate]);
-  const photo = (src: string, alt: string, eager = false) => (
+  const photo = (src: string, alt: string, eager = false) => src ? (
     <img
       src={src}
-      alt={alt}
+      alt={websiteImageAlt(doc, src, alt)}
       loading={eager ? "eager" : "lazy"}
       decoding="async"
       onError={(e) => {
@@ -105,7 +106,7 @@ export function TattooWebsite({
         }
       }}
     />
-  );
+  ) : null;
   const link = (
     to: string,
     label: ReactNode,
@@ -190,7 +191,7 @@ export function TattooWebsite({
     <section className={styles.services}>
       <div className={styles.serviceBackdrop}>
         {photo(
-          doc.gallery[2]?.src || doc.heroImage,
+          doc.gallery[2]?.src ?? doc.heroImage,
           "A tattoo consultation in a Lagos studio",
         )}
       </div>
@@ -483,7 +484,7 @@ export function TattooWebsite({
             {service && (
               <section className={styles.serviceDetail}>
                 <div>
-                  {photo(service.image || doc.heroImage, service.title, true)}
+                  {photo(service.image ?? doc.heroImage, service.title, true)}
                 </div>
                 <div>
                   <p className={styles.eyebrow}>Made personal</p>

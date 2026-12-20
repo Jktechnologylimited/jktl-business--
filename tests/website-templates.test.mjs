@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
-import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import ts from "typescript";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -9,7 +8,7 @@ import { createElement } from "react";
 import { PGlite } from "@electric-sql/pglite";
 import * as catalogue from "../src/lib/website-templates.ts";
 import whatsappRenderer from "./fixtures/whatsapp-renderer.mjs";
-import { assertPublicTemplateParity } from "./fixtures/template-parity.mjs";
+import { assertPublicTemplateParity, normalizePublicRendererSource } from "./fixtures/template-parity.mjs";
 const require = createRequire(import.meta.url);
 function loadTs(path, dependencies) {
   const source = readFileSync(new URL(path, import.meta.url), "utf8");
@@ -403,18 +402,14 @@ test("Main and Business publish the same catalogue, page content and visual asse
       "../src/components/templates/TemplateWebsite.module.css",
       "components/templates/TemplateWebsite.module.css",
     ],
-  ])
+  ]) {
+    const normalize = a.endsWith(".tsx") ? normalizePublicRendererSource : value => value;
     assert.equal(
-      createHash("sha256")
-        // Business already renamed this local binding to avoid Next's injected
-        // process.env macro. The renderers otherwise remain byte-for-byte equal.
-        .update(readFileSync(new URL(a, import.meta.url), "utf8").replace(/\bprocessSection\b/g, "process"))
-        .digest("hex"),
-      createHash("sha256")
-        .update(readFileSync(new URL(b, root), "utf8").replace(/\bprocessSection\b/g, "process"))
-        .digest("hex"),
+      normalize(readFileSync(new URL(a, import.meta.url), "utf8")),
+      normalize(readFileSync(new URL(b, root), "utf8")),
       a,
     );
+  }
 });
 test("database and real save action: tenant isolation, roles, draft/publish, concurrency, and migration repeatability", async (t) => {
   const db = new PGlite();

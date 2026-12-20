@@ -133,6 +133,12 @@ test("Support permissions, handoff, customer consent, reviews and push use actua
   );
   await db.exec(migration);
   await db.exec(migration);
+  const feedbackMigration = readFileSync(
+    new URL("../migrations/092_customer_feedback.sql", import.meta.url),
+    "utf8",
+  );
+  await db.exec(feedbackMigration);
+  await db.exec(feedbackMigration);
   await db.exec(
     "ALTER TABLE support_push_subscriptions ADD COLUMN business_session_id uuid",
   );
@@ -188,6 +194,7 @@ test("Support permissions, handoff, customer consent, reviews and push use actua
   const reviews = load("../src/lib/actions/review-actions.ts", {
     "@/lib/support/service": service,
     "@/lib/admin-session": { requireAdminCapability: cap },
+    "@/lib/admin-permissions": { can },
     "@/lib/support/model": model,
     "@/lib/reviews/model": reviewModel,
     "next/cache": { revalidateTag: (...args) => expiredReviewTags.push(args) },
@@ -519,25 +526,96 @@ test("Support permissions, handoff, customer consent, reviews and push use actua
   await t.test(
     "all feedback is retained; publication needs consent, the right role and original wording",
     async () => {
-      assert.equal((await reviews.reviewHomeAction()).eligible, true);
-      await reviews.reviewPromptAction();
+      const available = await reviews.reviewHomeAction();
+      assert.equal(available.eligible, true);
+      assert.equal(available.submissionDue, true);
+      const claims = await Promise.all([
+        reviews.reviewPromptAction(),
+        reviews.reviewPromptAction(),
+      ]);
+      assert.equal(claims.filter((r) => r.ok && r.claimed).length, 1);
       assert.equal((await reviews.reviewHomeAction()).eligible, false);
+      assert.equal((await reviews.reviewPromptAction()).claimed, false);
+      assert.equal((await reviews.reviewPromptAction(true)).ok, true);
+      const prompt = (
+        await q(
+          "SELECT dismissed_until>now()+interval '44 days' AS dismissed FROM review_prompt_state WHERE organization_id=$1 AND user_id=$2",
+          [org, user],
+        )
+      )[0];
+      assert.equal(prompt.dismissed, true);
       const input = {
         rating: 1,
         quote: "The setup was confusing and I need clearer guidance.",
         displayName: "Owner",
         publicConsent: false,
+        category: "WEBSITE_BUILDER",
       };
+      assert.equal(
+        (await reviews.submitBusinessReviewAction({ ...input, category: "UNKNOWN" })).ok,
+        false,
+      );
       const result = await reviews.submitBusinessReviewAction(input);
       assert.equal(result.ok, true);
       assert.equal((await reviews.submitBusinessReviewAction(input)).ok, false);
-      const row = (await reviews.reviewHomeAction()).reviews[0];
+      const history = await reviews.reviewHomeAction();
+      const row = history.reviews[0];
       assert.equal(row.rating, 1);
+      assert.equal(row.quote, input.quote);
+      assert.equal(row.category, "WEBSITE_BUILDER");
+      assert.equal(row.public_consent, false);
+      assert.equal(row.status, "PENDING");
+      assert.equal(row.improvement_status, "NEW");
+      assert.equal(row.internal_notes, undefined);
+      await assert.rejects(() => q(
+        "UPDATE business_reviews SET rating=5 WHERE id=$1",
+        [row.id],
+      ));
+      await assert.rejects(() => q(
+        "UPDATE business_reviews SET quote='An administrator must never replace the original wording.' WHERE id=$1",
+        [row.id],
+      ));
+      assert.equal(history.submissionDue, false);
+      assert.ok(new Date(history.nextSubmissionAt).getTime() > Date.now());
+      await assert.rejects(reviews.adminReviewsAction);
+      await assert.rejects(reviews.adminReviewTrendsAction);
+      assert.equal(
+        (await reviews.updateFeedbackAction(row.id, {
+          improvementStatus: "UNDER_REVIEW",
+          internalNotes: "Review the confusing first-publish flow.",
+          revision: 0,
+        })).ok,
+        false,
+      );
       assert.equal(
         (await reviews.moderateReviewAction(row.id, true)).ok,
         false,
       );
       admin = { id: owner, role: "owner" };
+      const adminRow = (await reviews.adminReviewsAction()).find(r => r.id === row.id);
+      assert.equal(adminRow.company, "Pilot");
+      assert.equal(adminRow.category, "WEBSITE_BUILDER");
+      assert.equal(adminRow.improvement_status, "NEW");
+      assert.equal(adminRow.feedback_revision, 0);
+      assert.equal((await reviews.updateFeedbackAction(row.id, {
+        improvementStatus: "UNDER_REVIEW",
+        internalNotes: "Review the confusing first-publish flow.",
+        revision: 0,
+      })).ok, true);
+      const stale = await reviews.updateFeedbackAction(row.id, {
+        improvementStatus: "CLOSED",
+        internalNotes: "A stale browser must not overwrite this note.",
+        revision: 0,
+      });
+      assert.equal(stale.ok, false);
+      const updated = (await reviews.adminReviewsAction()).find(r => r.id === row.id);
+      assert.equal(updated.improvement_status, "UNDER_REVIEW");
+      assert.equal(updated.internal_notes, "Review the confusing first-publish flow.");
+      assert.equal(updated.feedback_revision, 1);
+      assert.equal(updated.rating, input.rating);
+      assert.equal(updated.quote, input.quote);
+      assert.equal(updated.status, "PENDING", "Improvement work does not publish feedback");
+      assert.equal((await reviews.reviewHomeAction()).reviews[0].internal_notes, undefined);
       assert.equal(
         (await reviews.moderateReviewAction(row.id, true)).ok,
         false,
@@ -555,16 +633,36 @@ test("Support permissions, handoff, customer consent, reviews and push use actua
           quote:
             "Our first domain setup was explained clearly and the website looks good.",
           publicConsent: true,
+          category: "DOMAINS",
         }),
-        reviews.submitBusinessReviewAction({ ...input, publicConsent: true }),
+        reviews.submitBusinessReviewAction({ ...input, rating: 5, publicConsent: true, category: "DOMAINS" }),
       ]);
       assert.equal(first.filter((r) => r.ok).length, 1);
       const r = (await reviews.reviewHomeAction()).reviews[0];
+      assert.equal(r.rating, 5);
+      assert.equal(r.status, "PENDING", "Public consent alone never publishes feedback");
+      assert.equal(r.category, "DOMAINS");
+      assert.equal((await reviews.reviewPromptAction()).claimed, false, "Submission cooldown also suppresses invitations");
+      const ownHistory = await reviews.reviewHomeAction();
+      assert.equal(ownHistory.reviews.length, 1);
+      assert.equal(ownHistory.reviews.some(review => review.id === row.id), false);
+      const trends = await reviews.adminReviewTrendsAction();
+      assert.equal(trends.summary.total, 2);
+      assert.equal(Number(trends.summary.average), 3);
+      assert.equal(trends.summary.new_count, 1);
+      assert.deepEqual(trends.ratings, [{ rating: 1, count: 1 }, { rating: 5, count: 1 }]);
+      assert.equal(trends.categories.find(category => category.category === "WEBSITE_BUILDER").count, 1);
+      assert.equal(trends.categories.find(category => category.category === "DOMAINS").count, 1);
+      assert.equal(trends.months.reduce((count, month) => count + month.count, 0), 2);
+      admin = { id: owner, role: "editor" };
+      assert.ok((await reviews.adminReviewsAction()).every(review => review.support_case_id === null), "Publication permission alone does not grant access to support conversations");
+      admin = { id: owner, role: "owner" };
       assert.equal((await reviews.moderateReviewAction(r.id, true)).ok, true);
       const published = (
         await q("SELECT * FROM business_reviews WHERE status='PUBLISHED'")
       )[0];
       assert.equal(published.quote, r.quote);
+      assert.equal(published.rating, r.rating);
       const publicApi = load("../src/app/api/public/reviews/route.ts", {
         "@/lib/reviews/public": load("../src/lib/reviews/public.ts", {
           "server-only": {},
@@ -589,6 +687,12 @@ test("Support permissions, handoff, customer consent, reviews and push use actua
       );
       session = { organizationId: other, userId: otherUser };
       assert.equal((await reviews.withdrawBusinessReviewAction(r.id)).ok, true);
+      const withdrawn = (await reviews.reviewHomeAction()).reviews[0];
+      assert.equal(withdrawn.quote, r.quote);
+      assert.equal(withdrawn.rating, r.rating);
+      assert.equal(withdrawn.public_consent, false);
+      assert.equal(withdrawn.status, "WITHDRAWN");
+      assert.equal((await reviews.adminReviewsAction()).length, 2, "Private and withdrawn feedback stays visible to authorized staff");
       assert.deepEqual(expiredReviewTags, [
         [reviewModel.PUBLIC_REVIEWS_TAG, { expire: 0 }],
         [reviewModel.PUBLIC_REVIEWS_TAG, { expire: 0 }],
@@ -605,6 +709,37 @@ test("Support permissions, handoff, customer consent, reviews and push use actua
       );
       session = { organizationId: org, userId: user };
       admin = { id: agent, role: "support" };
+    },
+  );
+  await t.test(
+    "feedback remains available after the submission window; category is optional and all ratings stay private by default",
+    async () => {
+      session = { organizationId: org, userId: user };
+      await q(
+        "UPDATE business_reviews SET created_at=now()-interval '91 days' WHERE organization_id=$1 AND user_id=$2",
+        [org, user],
+      );
+      const input = {
+        rating: 5,
+        quote: "The updated setup guidance makes the website builder much easier to use.",
+        displayName: "Owner",
+        publicConsent: false,
+      };
+      assert.equal((await reviews.submitBusinessReviewAction(input)).ok, false, "The durable submission window still blocks a premature retry");
+      await q(
+        "UPDATE review_submission_windows SET next_allowed_at=now()-interval '1 day' WHERE organization_id=$1 AND user_id=$2",
+        [org, user],
+      );
+      assert.equal((await reviews.reviewHomeAction()).submissionDue, true);
+      assert.equal((await reviews.submitBusinessReviewAction(input)).ok, true);
+      const history = await reviews.reviewHomeAction();
+      assert.equal(history.reviews.length, 2);
+      assert.equal(history.reviews[0].rating, 5);
+      assert.equal(history.reviews[0].category, null);
+      assert.equal(history.reviews[0].public_consent, false);
+      assert.equal(history.reviews[0].status, "PENDING");
+      assert.equal(history.reviews[1].rating, 1);
+      assert.equal(history.reviews[1].quote, "The setup was confusing and I need clearer guidance.");
     },
   );
   await t.test(
@@ -702,6 +837,7 @@ test("Support permissions, handoff, customer consent, reviews and push use actua
         ),
       );
       await db.exec(migration);
+      await db.exec(feedbackMigration);
       assert.equal(
         (await q("SELECT role FROM admin_users WHERE id=$1", [agent]))[0].role,
         "support",

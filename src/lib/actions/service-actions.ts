@@ -2,7 +2,7 @@
 
 import * as db from "@/lib/db/services";
 import { requireSession } from "@/lib/session";
-import { persistImage, releaseImage, StorageQuotaError } from "@/lib/blob";
+import { persistImage, releaseImage, StorageUploadError } from "@/lib/blob";
 import type { ActionResult } from "./types";
 import type { Service } from "@/lib/types";
 
@@ -16,7 +16,7 @@ export async function createServiceAction(id: string, input: db.ServiceInput): P
     const imageUrl = (await persistImage(input.imageUrl, "services", organizationId)) ?? null;
     return { ok: true, data: await db.createService(organizationId, id, { ...input, imageUrl }) };
   } catch (err) {
-    if (err instanceof StorageQuotaError) return { ok: false, error: err.message };
+    if (err instanceof StorageUploadError) return { ok: false, error: err.message };
     console.error(err);
     return { ok: false, error: "Couldn't save this service." };
   }
@@ -32,7 +32,7 @@ export async function updateServiceAction(id: string, input: db.ServiceInput): P
     if (previous?.imageUrl && previous.imageUrl !== imageUrl) void releaseImage(previous.imageUrl, organizationId);
     return { ok: true, data: service };
   } catch (err) {
-    if (err instanceof StorageQuotaError) return { ok: false, error: err.message };
+    if (err instanceof StorageUploadError) return { ok: false, error: err.message };
     console.error(err);
     return { ok: false, error: "Couldn't update this service." };
   }

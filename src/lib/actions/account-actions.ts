@@ -2,7 +2,7 @@
 
 import { getUser, setAvatar, updateAccount } from "@/lib/db/organizations";
 import { requireSession } from "@/lib/session";
-import { persistImage, releaseImage, StorageQuotaError } from "@/lib/blob";
+import { persistImage, releaseImage, StorageUploadError } from "@/lib/blob";
 import type { ActionResult } from "./types";
 import type { AppUser } from "@/lib/types";
 
@@ -28,7 +28,7 @@ export async function setAvatarAction(dataUrl: string | null): Promise<ActionRes
     if (previous?.avatarUrl && previous.avatarUrl !== storedUrl) void releaseImage(previous.avatarUrl, organizationId);
     return { ok: true, data: user };
   } catch (err) {
-    if (err instanceof StorageQuotaError) return { ok: false, error: err.message };
+    if (err instanceof StorageUploadError) return { ok: false, error: err.message };
     console.error(err);
     return { ok: false, error: "Couldn't update your photo." };
   }

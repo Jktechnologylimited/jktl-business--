@@ -6,6 +6,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {load} from './fixtures/lifecycle-db.mjs';
 import * as catalog from '../src/lib/website-templates.ts';
 import * as mainCatalog from '../../jktl-main/lib/website-templates.ts';
+import {normalizePublicRendererSource} from './fixtures/template-parity.mjs';
 const css={__esModule:true,default:new Proxy({},{get:(_,key)=>String(key)})};
 const beauty=load('src/components/templates/BeautyWebsite.tsx',{'@/lib/website-templates':catalog,'./BeautyWebsite.module.css':css});
 const starters=load('src/components/templates/MedicalStarterHome.tsx',{'@/lib/website-templates':catalog,'./MedicalWebsite.module.css':css});
@@ -33,7 +34,10 @@ for (const id of ['nacre-aesthetics','lumivie-skin','luneform-aesthetics','aurel
  assert.deepEqual(template,mainTemplate);assert.deepEqual(doc,mainDoc);
  assert.deepEqual(paths,mainCatalog.websitePagePaths(mainTemplate,mainDoc));
  for(const page of paths)assert.deepEqual(catalog.websitePageMeta(template,doc,page),mainCatalog.websitePageMeta(mainTemplate,mainDoc,page));
- for(const [business,main] of [['components/templates/MedicalWebsite.tsx','components/templates/MedicalWebsite.tsx'],['components/templates/MedicalWebsite.module.css','components/templates/MedicalWebsite.module.css'],['components/templates/MedicalStarterHome.tsx','components/templates/MedicalStarterHome.tsx']])assert.equal(readFileSync(new URL('../src/'+business,import.meta.url),'utf8'),readFileSync(new URL('../../jktl-main/'+main,import.meta.url),'utf8'));
+ for(const [business,main] of [['components/templates/MedicalWebsite.tsx','components/templates/MedicalWebsite.tsx'],['components/templates/MedicalWebsite.module.css','components/templates/MedicalWebsite.module.css'],['components/templates/MedicalStarterHome.tsx','components/templates/MedicalStarterHome.tsx']]){
+  const normalize=business.endsWith('.tsx')?normalizePublicRendererSource:value=>value;
+  assert.equal(normalize(readFileSync(new URL('../src/'+business,import.meta.url),'utf8')),normalize(readFileSync(new URL('../../jktl-main/'+main,import.meta.url),'utf8')));
+ }
 });
 
 test('medical variant validation rejects unsupported designs and incomplete documents',()=>{

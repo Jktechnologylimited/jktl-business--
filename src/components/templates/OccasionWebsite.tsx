@@ -10,6 +10,7 @@ import {
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowUpRight, LogIn, Menu, X } from "lucide-react";
 import {
+  websiteImageAlt,
   beautyServiceSlug,
   templateLoginPath,
   websitePageHref,
@@ -112,10 +113,10 @@ export function OccasionWebsite({
     if (onNavigate)
       root.current?.ownerDocument.defaultView?.scrollTo({ top: 0 });
   }, [pagePath, onNavigate]);
-  const image = (src: string, alt: string, eager = false) => (
+  const image = (src: string, alt: string, eager = false) => src ? (
     <img
       src={src}
-      alt={alt}
+      alt={websiteImageAlt(doc, src, alt)}
       loading={eager ? "eager" : "lazy"}
       decoding="async"
       onError={(e) => {
@@ -125,7 +126,7 @@ export function OccasionWebsite({
         }
       }}
     />
-  );
+  ) : null;
   const link = (
     to: string,
     label: ReactNode,
@@ -223,7 +224,7 @@ export function OccasionWebsite({
                 whileHover={reduced ? undefined : { x: 4 }}
               >
                 <div>
-                  {tress && image(o.image || doc.heroImage, o.title)}
+                  {tress && image(o.image ?? doc.heroImage, o.title)}
                   {link(
                     "services/" + beautyServiceSlug(o, i),
                     <h3>{o.title}</h3>,
@@ -259,7 +260,7 @@ export function OccasionWebsite({
                 "services/" + beautyServiceSlug(o, i),
                 <>
                   <div className={styles.servicePhoto}>
-                    {image(o.image || doc.heroImage, o.title)}
+                    {image(o.image ?? doc.heroImage, o.title)}
                   </div>
                   <div className={styles.serviceName}>
                     <span>{String(i + 1).padStart(2, "0")}</span>
@@ -717,7 +718,7 @@ export function OccasionWebsite({
             {service && (
               <section className={styles.serviceDetail}>
                 <div>
-                  {image(service.image || doc.heroImage, service.title, true)}
+                  {image(service.image ?? doc.heroImage, service.title, true)}
                 </div>
                 <div>
                   <p className={styles.eyebrow}>Made personal</p>
@@ -791,7 +792,9 @@ export function OccasionWebsite({
         style={
           tress
             ? {
-                backgroundImage: `linear-gradient(90deg,rgba(10,22,44,.93),rgba(10,22,44,.8)),url("${doc.heroImage}")`,
+                backgroundImage: doc.heroImage
+                  ? `linear-gradient(90deg,rgba(10,22,44,.93),rgba(10,22,44,.8)),url("${doc.heroImage}")`
+                  : "linear-gradient(90deg,rgba(10,22,44,.93),rgba(10,22,44,.8))",
               }
             : undefined
         }
