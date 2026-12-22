@@ -8,6 +8,7 @@ import { jetBrainsMono, ALL_SITE_FONT_VARIABLES } from "@/lib/fonts";
 import { AppBootstrap } from "@/components/app/app-bootstrap";
 import { PublicTemplateHelp } from "@/components/template-help/PublicTemplateHelp";
 import { Toaster } from "@/components/app/toaster";
+import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -70,6 +71,7 @@ export default function RootLayout({
           <Toaster />
           <InstallPrompt />
         </FeatureBadgeProvider></LanguageProvider></ProductCapabilitiesProvider>
+        <Analytics />
       </body>
     </html>
   );
